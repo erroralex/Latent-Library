@@ -66,6 +66,7 @@ public class ImageRepository {
             SELECT
                 i.file_path,
                 i.rating,
+                COALESCE(i.file_modified, i.last_scanned, 0) as modified,
                 (SELECT value FROM image_metadata WHERE image_id = i.id AND key = 'Model' LIMIT 1) as model
             FROM images i
             WHERE i.file_path IN (""" + placeholders + ")";
@@ -75,7 +76,8 @@ public class ImageRepository {
                 .query((rs, rowNum) -> new ImageInfo(
                         rs.getString("file_path"),
                         rs.getInt("rating"),
-                        rs.getString("model")
+                        rs.getString("model"),
+                        rs.getLong("modified")
                 ))
                 .list()
                 .stream()

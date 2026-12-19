@@ -57,6 +57,18 @@ class ImageSortQueryTest {
         assertOrder(ImageSort.SMALLEST, "/lib/c.png", "/lib/a.png", "/lib/b.png");
     }
 
+    @Test
+    @DisplayName("listing info carries the modified time, falling back to last_scanned")
+    void listingInfoCarriesModifiedTime() {
+        add("/lib/dated.png", 300, 1);
+        add("/lib/undated.png", null, 200);
+
+        var info = images.getBulkImageInfo(List.of("/lib/dated.png", "/lib/undated.png"));
+
+        assertEquals(300L, info.get("/lib/dated.png").modified());
+        assertEquals(200L, info.get("/lib/undated.png").modified());
+    }
+
     private void assertOrder(ImageSort sort, String... expected) {
         List<String> paths = List.of(expected);
         assertEquals(paths, images.findPathsByFolder("/lib", true, PageRequest.of(0, 10), sort).getContent());

@@ -146,7 +146,7 @@ public class UserDataManager {
                 .map(path -> {
                     ImageInfo info = infoMap.get(path);
                     if (info != null) {
-                        return new ImageDTO(info.path(), info.rating(), info.model());
+                        return new ImageDTO(info.path(), info.rating(), info.model(), info.modified());
                     }
                     return new ImageDTO(path, 0, "");
                 })

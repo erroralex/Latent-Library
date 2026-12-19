@@ -74,7 +74,10 @@ public class FileStatsBackfillService {
         try {
             File file = pathService.resolve(path);
             long modified = file.lastModified();
-            if (modified <= 0) return false;
+            if (modified <= 0) {
+                log.warn("Could not read file stats of {}", path);
+                return false;
+            }
             imageRepository.updateFileStats(path, modified, file.length());
             return true;
         } catch (ValidationException e) {

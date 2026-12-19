@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.2.2 on `main`. Backend: 178 tests pass._
+_Last updated: 2026-12-19. Version 1.2.2 on `main`. Backend: 179 tests pass._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -95,8 +95,6 @@ Token files and the four vendored skills should be re-vendored as a suite.
   before the router has the query. In-app navigation works. Not checked against 1.2.2.
 - **Downgrading loses settings:** 1.2.2 cannot parse the new `sort` field in
   `settings.json` and falls back to defaults. Found by reading the code.
-- **Auto-Show Latest under Oldest or Name sorts** selects the new image even when it is
-  not on the first page, so arrow keys then jump to the top of the list.
 - **No frontend test tooling at all.** Every UI change is verified by eye against a
   rebuilt jar. Binding constraint on any component refactor.
 - **Design-system adherence is not enforced.** Raw hex and magic-px violations keep
