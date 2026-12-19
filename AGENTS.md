@@ -15,6 +15,8 @@
 ## Key utilities (do not re-implement)
 
 - **`ImageController.requireReadableFile()`**: guard for any endpoint that streams a file.
+- **`ImageSort`** (`model/ImageSort.java`): the only source of `ORDER BY` for image
+  listings; each value matches an index from `V3__Add_Sort_Columns.sql`.
 - **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
 - **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
 - **`APP_DATA_DIR`** (`logback-spring.xml`): base for any log path inside the data directory.

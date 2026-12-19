@@ -53,6 +53,11 @@ export const useBrowserStore = defineStore('browser', {
         includeAiTags: true,
         recursiveView: false,
         autoShowLatest: false,
+        sortOrder: 'NEWEST',
+        sortLoaded: false,
+        // True when `files` holds search or collection results rather than a folder listing.
+        isSearchListing: false,
+        newestSeenPath: null,
         page: 0,
         pageSize: 100,
         totalPages: 0,
@@ -108,6 +113,7 @@ export const useBrowserStore = defineStore('browser', {
                 await this.waitForBackend();
                 await this.loadFilters();
                 await this.loadTheme();
+                await this.loadSort();
 
                 try {
                     const res = await api.get('/system/last-folder');
@@ -175,31 +181,88 @@ export const useBrowserStore = defineStore('browser', {
             }
         },
 
-        async refreshCurrentFolder() {
-            if (!this.lastFolderPath) return;
+        async loadSort() {
+            if (this.sortLoaded) return;
             try {
-                const response = await api.post('/library/scan', null, {
-                    params: {
-                        path: this.lastFolderPath,
-                        recursive: this.recursiveView,
-                        skipIndex: true,
-                        page: 0,
-                        size: this.pageSize
-                    }
-                });
-                
-                const newFiles = response.data.content;
-                
-                if (newFiles.length > 0 && this.files.length > 0 && newFiles[0].path !== this.files[0].path) {
-                    if (this.autoShowLatest) {
-                        this.files = newFiles;
-                        this.page = 0;
-                        this.totalPages = response.data.totalPages;
-                        this.hasMore = !response.data.last;
-                        this.selectFile(newFiles[0]);
-                        this.setViewMode('browser');
-                    }
+                const res = await api.get('/system/sort');
+                if (res.data && res.data.sort) {
+                    this.sortOrder = res.data.sort;
+                    this.sortLoaded = true;
                 }
+            } catch (e) {
+                console.warn("Failed to load sort setting", e);
+            }
+        },
+
+        async setSort(sort) {
+            if (sort === this.sortOrder) return;
+            this.sortOrder = sort;
+            this.sortLoaded = true;
+            this.newestSeenPath = null;
+
+            try {
+                await api.post('/system/sort', null, {params: {sort}});
+            } catch (e) {
+                console.error("Failed to save sort setting", e);
+            }
+
+            if (this.isSearchListing || !this.lastFolderPath) {
+                await this.search(this.searchQuery);
+            } else {
+                await this.loadInitialFolder(this.lastFolderPath);
+            }
+        },
+
+        async scanPage(path, sort, page, size) {
+            const response = await api.post('/library/scan', null, {
+                params: {path, recursive: this.recursiveView, skipIndex: true, page, size, sort}
+            });
+            return response.data;
+        },
+
+        searchParams(page) {
+            return {
+                query: this.searchQuery,
+                model: this.selectedModel,
+                sampler: this.selectedSampler,
+                lora: this.selectedLora,
+                rating: this.selectedRating,
+                collection: this.activeCollection,
+                includeAiTags: this.includeAiTags,
+                sort: this.sortOrder,
+                page,
+                size: this.pageSize
+            };
+        },
+
+        // Auto-Show Latest: selects a newly arrived image without changing the chosen sort.
+        async refreshCurrentFolder() {
+            if (!this.lastFolderPath || !this.autoShowLatest) return;
+
+            const path = this.lastFolderPath;
+            const sort = this.sortOrder;
+            const newestFirst = sort === 'NEWEST';
+            try {
+                const newest = await this.scanPage(path, 'NEWEST', 0, newestFirst ? this.pageSize : 1);
+                const newestPath = newest.content[0]?.path;
+                // The view may have changed while the request was in flight.
+                if (!newestPath || path !== this.lastFolderPath || sort !== this.sortOrder) return;
+
+                // Under other sorts the list does not show which image is newest, so remember it.
+                const lastShown = newestFirst ? this.files[0]?.path : this.newestSeenPath;
+                this.newestSeenPath = newestPath;
+                if (!lastShown || newestPath === lastShown) return;
+
+                const listing = newestFirst ? newest : await this.scanPage(path, sort, 0, this.pageSize);
+                if (path !== this.lastFolderPath || sort !== this.sortOrder) return;
+
+                this.files = listing.content;
+                this.page = 0;
+                this.totalPages = listing.totalPages;
+                this.hasMore = !listing.last;
+                this.isSearchListing = false;
+                this.selectFile(newest.content[0]);
+                this.setViewMode('browser');
             } catch (error) {
                 console.debug('Auto-refresh poll skipped:', error.message);
             }
@@ -310,17 +373,24 @@ export const useBrowserStore = defineStore('browser', {
             this.activeCollection = null;
             this.searchQuery = '';
             this.lastFolderPath = path;
+            this.isSearchListing = false;
+            this.newestSeenPath = null;
 
             try {
+                await this.loadSort();
+                const sort = this.sortOrder;
                 const response = await api.post('/library/scan', null, {
                     params: {
                         path,
                         recursive: this.recursiveView,
                         page: 0,
-                        size: this.pageSize
+                        size: this.pageSize,
+                        sort
                     }
                 });
-                
+                // A newer sort choice has its own request in flight.
+                if (sort !== this.sortOrder) return;
+
                 const pageData = response.data;
                 this.files = pageData.content;
                 this.totalPages = pageData.totalPages;
@@ -343,57 +413,34 @@ export const useBrowserStore = defineStore('browser', {
 
         async loadMoreImages() {
             if (this.isFetchingMore || !this.hasMore || this.isLoading) return;
-            
+
             this.isFetchingMore = true;
             const nextPage = this.page + 1;
-
-            const hasActiveFilter = this.searchQuery || this.selectedModel || this.selectedRating
-                || this.selectedSampler || this.selectedLora;
+            const sort = this.sortOrder;
+            const isSearch = this.isSearchListing;
 
             try {
-                let response;
+                let newFiles;
+                let isLast;
 
-                if (this.activeCollection) {
-                    response = await api.get('/images/search', {
-                        params: {
-                            collection: this.activeCollection,
-                            page: nextPage,
-                            size: this.pageSize
-                        }
-                    });
-                } else if (hasActiveFilter) {
-                    response = await api.get('/images/search', {
-                        params: {
-                            query: this.searchQuery,
-                            model: this.selectedModel,
-                            sampler: this.selectedSampler,
-                            lora: this.selectedLora,
-                            rating: this.selectedRating,
-                            includeAiTags: this.includeAiTags,
-                            page: nextPage,
-                            size: this.pageSize
-                        }
-                    });
+                if (isSearch) {
+                    const response = await api.get('/images/search', {params: this.searchParams(nextPage)});
+                    newFiles = response.data;
+                    isLast = newFiles.length < this.pageSize;
                 } else {
-                    response = await api.post('/library/scan', null, {
-                        params: {
-                            path: this.lastFolderPath,
-                            recursive: this.recursiveView,
-                            skipIndex: true,
-                            page: nextPage,
-                            size: this.pageSize
-                        }
-                    });
+                    const pageData = await this.scanPage(this.lastFolderPath, sort, nextPage, this.pageSize);
+                    newFiles = pageData.content;
+                    isLast = pageData.last;
                 }
 
-                const newFiles = this.activeCollection || hasActiveFilter ? response.data : response.data.content;
-                const isLast = this.activeCollection || hasActiveFilter ? (newFiles.length < this.pageSize) : response.data.last;
+                // The list was reloaded in another order while this page was in flight.
+                if (sort !== this.sortOrder) return;
 
                 if (newFiles.length > 0) {
                     this.files.push(...newFiles);
                     this.page = nextPage;
                 }
-                
+
                 this.hasMore = !isLast;
 
             } catch (error) {
@@ -416,6 +463,7 @@ export const useBrowserStore = defineStore('browser', {
 
         toggleAutoShowLatest() {
             this.autoShowLatest = !this.autoShowLatest;
+            this.newestSeenPath = null;
         },
 
         async loadCollection(collectionName) {
@@ -480,19 +528,12 @@ export const useBrowserStore = defineStore('browser', {
         },
 
         async fetchPage() {
-            const response = await api.get('/images/search', {
-                params: {
-                    query: this.searchQuery,
-                    model: this.selectedModel,
-                    sampler: this.selectedSampler,
-                    lora: this.selectedLora,
-                    rating: this.selectedRating,
-                    collection: this.activeCollection,
-                    includeAiTags: this.includeAiTags,
-                    page: this.page,
-                    size: this.pageSize
-                }
-            });
+            this.isSearchListing = true;
+            await this.loadSort();
+            const sort = this.sortOrder;
+            const response = await api.get('/images/search', {params: this.searchParams(this.page)});
+            // A newer sort choice has its own request in flight.
+            if (sort !== this.sortOrder) return;
 
             const newFiles = response.data;
             if (newFiles.length < this.pageSize) {

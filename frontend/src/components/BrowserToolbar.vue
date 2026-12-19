@@ -29,6 +29,7 @@ import InputText from 'primevue/inputtext';
 import Slider from 'primevue/slider';
 import Chip from 'primevue/chip';
 import LSlider from '@/components/ds/LSlider.vue';
+import LSelect from '@/components/ds/LSelect.vue';
 import { ZoomIn, Tags, Network, Zap, LayoutGrid, Image, Folder, Search, X, Loader2, CheckCircle2, Info, Star } from 'lucide-vue-next';
 
 import InputSwitch from 'primevue/inputswitch';
@@ -38,6 +39,13 @@ import {onUnmounted} from 'vue';
 
 const store = useBrowserStore();
 const confirm = useConfirm();
+
+const sortOptions = [
+  {value: 'NEWEST', label: 'Newest'},
+  {value: 'OLDEST', label: 'Oldest'},
+  {value: 'NAME_ASC', label: 'Name A-Z'},
+  {value: 'NAME_DESC', label: 'Name Z-A'}
+];
 
 const onSearch = (event) => {
   store.search(store.searchQuery, true);
@@ -173,7 +181,7 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div class="flex gap-2 align-items-center">
+            <div class="flex gap-2 align-items-center flex-wrap justify-content-center">
 
               <!-- Tooltips sit on the wrapper, not the Dropdown: PrimeVue's Tooltip resolves a
                    .p-inputwrapper element to its inner <input>, and a non-editable, non-filter
@@ -251,6 +259,12 @@ onUnmounted(() => {
                   </template>
                 </Dropdown>
               </div>
+
+              <label class="flex align-items-center flex-shrink-0" v-tooltip.bottom="'Sort order'">
+                <span class="p-hidden-accessible">Sort order</span>
+                <LSelect :model-value="store.sortOrder" :options="sortOptions" size="sm"
+                         @update:model-value="store.setSort"/>
+              </label>
             </div>
           </div>
       </div>

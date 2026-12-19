@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.2.2 on `main`. Test count not re-verified this session._
+_Last updated: 2026-12-19. Version 1.2.2 on `main`. Backend: 177 tests pass._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -47,6 +47,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 2. Where we are
 
+- On `development`, unreleased and not pushed: gallery and collection sorting by date or
+  name (issue #89), with the V3 migration and startup date backfill. Same work removed the
+  2,000 limit on smart collections and fixed blacklisted images reappearing in them.
+  Checked in a headless browser on a copy of the library; not yet tried in the Electron app.
 - Released 1.2.2. Recent work: SonarQube Tier 1 cleanups (merged nested ifs, explicit
   `Clock`, default `case`), and a restored Steps-parsing fallback in `CommonStrategy`
   after a lint refactor silently dropped it (regression tests added).
@@ -67,22 +71,32 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Next release:** bump the version first (see `Packaging.md`), then PR `main` into
+1. **Try sorting in the desktop app**, then push `development`.
+2. **Next release:** bump the version first (see `Packaging.md`), then PR `main` into
    `release`. With `v1.2.2` already tagged, merging before a bump fails at prepare
    (intended guard). This first run is also the first end-to-end test of the workflow.
-2. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
+3. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
    component refactor. Waits on nothing.
-3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
+4. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
    and fold it into `npm run lint`.
-4. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
-   `LSwitch`, `LInput`, `LSlider`. Needs step 2 first. `Dialog`, `Card`, `Button` need
+5. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
+   `LSwitch`, `LInput`, `LSlider`. Needs step 3 first. `Dialog`, `Card`, `Button` need
    DS work (`LDialog` has no focus trap or scroll lock) before they can be swapped.
-5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+6. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
 ## 4. Open problems
 
+- **Scrolling can stop early:** `findFilesWithFilters` drops files that no longer exist
+  after paging, and the frontend treats a short page as the last. Found by reading the
+  code, not reproduced.
+- **A direct page load of `/?collection=X` ends on the last folder.** The view likely mounts
+  before the router has the query. In-app navigation works. Not checked against 1.2.2.
+- **Downgrading loses settings:** 1.2.2 cannot parse the new `sort` field in
+  `settings.json` and falls back to defaults. Found by reading the code.
+- **Auto-Show Latest under Oldest or Name sorts** selects the new image even when it is
+  not on the first page, so arrow keys then jump to the top of the list.
 - **No frontend test tooling at all.** Every UI change is verified by eye against a
   rebuilt jar. Binding constraint on any component refactor.
 - **Design-system adherence is not enforced.** Raw hex and magic-px violations keep
@@ -99,6 +113,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-19: Sort "date" means file modified time, and one sort choice applies to every
+  view, so an edited file moves to the top under Newest.
 - 2026-12-19: Releases are cut by merging `main` into `release`; the workflow tags,
   builds, and auto-publishes (draft only if a build fails). Replaces manual tag pushes,
   because hand-made tags and the manual un-draft step were both easy to get wrong.
