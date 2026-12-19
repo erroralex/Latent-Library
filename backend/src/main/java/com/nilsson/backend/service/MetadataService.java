@@ -4,6 +4,7 @@ import com.drew.imaging.ImageMetadataReader;
 import com.drew.metadata.Directory;
 import com.drew.metadata.Metadata;
 import com.drew.metadata.Tag;
+import com.drew.metadata.exif.ExifDirectoryBase;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,6 +19,7 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.util.*;
 
@@ -51,6 +53,7 @@ public class MetadataService {
     private static final String STEPS_PREFIX = "Steps:";
     private static final String JSON_FIELD_PROMPT = "prompt";
     private static final String SOFTWARE_COMFYUI = "ComfyUI";
+    private static final String UNICODE_NAME = "UNICODE\0";
 
     private final ObjectMapper mapper = new ObjectMapper()
             .configure(JsonParser.Feature.ALLOW_NON_NUMERIC_NUMBERS, true)
@@ -185,7 +188,7 @@ public class MetadataService {
             Metadata metadata = ImageMetadataReader.readMetadata(file);
             for (Directory directory : metadata.getDirectories()) {
                 for (Tag tag : directory.getTags()) {
-                    String desc = tag.getDescription();
+                    String desc = describe(directory, tag);
                     if (desc == null) continue;
 
                     String tagName = tag.getTagName().toLowerCase();
@@ -218,6 +221,32 @@ public class MetadataService {
         }
 
         return bestChunk;
+    }
+
+    /**
+     * The tag's text. The library reads every "UNICODE" user comment as UTF-16LE, which damages
+     * big endian ones (A1111 writes those), so they are decoded here. The order is told from the
+     * text itself: Latin characters have their zero byte first in big endian.
+     */
+    private String describe(Directory directory, Tag tag) {
+        if (directory instanceof ExifDirectoryBase && tag.getTagType() == ExifDirectoryBase.TAG_USER_COMMENT) {
+            byte[] comment = directory.getByteArray(tag.getTagType());
+            if (comment != null && isBigEndianUnicode(comment)) {
+                int start = UNICODE_NAME.length();
+                String text = new String(comment, start, comment.length - start, StandardCharsets.UTF_16BE);
+                return text.replaceFirst("^\uFEFF", "").trim();
+            }
+        }
+        return tag.getDescription();
+    }
+
+    private boolean isBigEndianUnicode(byte[] comment) {
+        if (!new String(comment, StandardCharsets.ISO_8859_1).startsWith(UNICODE_NAME)) return false;
+        int balance = 0;
+        for (int i = UNICODE_NAME.length(); i < comment.length; i++) {
+            if (comment[i] == 0) balance += (i - UNICODE_NAME.length()) % 2 == 0 ? 1 : -1;
+        }
+        return balance > 0;
     }
 
     private int scoreChunk(String chunk) {

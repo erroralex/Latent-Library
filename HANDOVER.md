@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 192, frontend 10._
+_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 193, frontend 10._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -53,6 +53,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **Search index (unreleased):** `V5` adds `image_metadata(image_id, key)`. Without it every
   per image metadata lookup scanned the table; the Phase 0 baseline measured search on 5,000
   images at 1.8 s without it and 39 ms with it.
+- **Big endian EXIF prompts (unreleased):** JPEG and WebP prompts from A1111 lost their last
+  character and garbled characters outside Latin-1. `MetadataService` now decodes them itself.
 - **CI** (`.github/workflows/ci.yml`) and the release workflow have both run successfully
   end to end. Release notes are set by hand with `gh release edit`; the workflow only
   generates a default.
@@ -83,6 +85,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **Old ComfyUI negative prompts stay hidden until re-extracted:** workflow-only ComfyUI
   images indexed before the fix keep their negative prompt under `Negative Prompt` in
   `image_metadata`. Clearing the metadata cache re-extracts them under `Negative`.
+- **Old big endian prompts stay damaged until re-extracted:** clearing the metadata cache
+  re-extracts them.
 - **Scrolling can stop early:** `findFilesWithFilters` drops files that no longer exist
   after paging, and the frontend treats a short page as the last. Found by reading the
   code, not reproduced.

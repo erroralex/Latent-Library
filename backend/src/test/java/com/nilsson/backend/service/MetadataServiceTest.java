@@ -2,7 +2,15 @@ package com.nilsson.backend.service;
 
 import com.nilsson.backend.strategy.ComfyUIStrategy;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -131,5 +139,36 @@ class MetadataServiceTest {
         String deepJson = sb.toString();
 
         assertDoesNotThrow(() -> service.processRawMetadata(deepJson));
+    }
+
+    @Test
+    void readsUnicodeCommentsInEitherByteOrder(@TempDir Path folder) throws IOException {
+        String text = "a “red” fox, 狐, 🦊\nSteps: 20, Sampler: Euler, Version: 1b";
+        for (Charset order : List.of(StandardCharsets.UTF_16BE, StandardCharsets.UTF_16LE)) {
+            Path file = folder.resolve(order.name() + ".jpg");
+            Files.write(file, jpegWithComment(text.getBytes(order)));
+
+            assertEquals(text, service.getRawMetadata(file.toFile()), order.name());
+        }
+    }
+
+    /** A JPEG whose only content is an EXIF UserComment marked as UNICODE. */
+    private static byte[] jpegWithComment(byte[] encoded) throws IOException {
+        byte[] name = "UNICODE\0".getBytes(StandardCharsets.US_ASCII);
+        ByteBuffer exif = ByteBuffer.allocate(44 + name.length + encoded.length);
+        exif.put("MM".getBytes(StandardCharsets.US_ASCII)).putShort((short) 42).putInt(8);
+        // The main directory points to the EXIF directory, which holds the comment.
+        exif.putShort((short) 1).putShort((short) 0x8769).putShort((short) 4).putInt(1).putInt(26).putInt(0);
+        exif.putShort((short) 1).putShort((short) 0x9286).putShort((short) 7)
+                .putInt(name.length + encoded.length).putInt(44).putInt(0);
+        exif.put(name).put(encoded);
+
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        file.write(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE1});
+        file.write(ByteBuffer.allocate(2).putShort((short) (exif.capacity() + 8)).array());
+        file.write("Exif\0\0".getBytes(StandardCharsets.US_ASCII));
+        file.write(exif.array());
+        file.write(new byte[]{(byte) 0xFF, (byte) 0xD9});
+        return file.toByteArray();
     }
 }
