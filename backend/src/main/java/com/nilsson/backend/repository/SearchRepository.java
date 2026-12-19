@@ -48,7 +48,20 @@ public class SearchRepository {
         this.jdbcClient = JdbcClient.create(dataSource);
     }
 
+    /**
+     * Like {@link #findPaths} without a collection, but hides the images excluded from
+     * {@code excludedFrom}. Smart collection previews match by filters, not by membership.
+     */
+    public List<String> findPreviewPaths(String query, Map<String, List<String>> filters, String excludedFrom, int limit) {
+        return search(query, filters, null, excludedFrom, 0, limit);
+    }
+
     public List<String> findPaths(String query, Map<String, List<String>> filters, String collectionName, int offset, int limit) {
+        return search(query, filters, collectionName, collectionName, offset, limit);
+    }
+
+    private List<String> search(String query, Map<String, List<String>> filters, String collectionName,
+                                String excludedFrom, int offset, int limit) {
         if (offset < 0) throw new ValidationException("Offset cannot be negative.");
         if (limit <= 0) throw new ValidationException("Limit must be greater than zero.");
 
@@ -117,6 +130,13 @@ public class SearchRepository {
             if (!ratingValues.isEmpty()) {
                 handleRatingFilter(sql, params, ratingValues);
             }
+        }
+
+        if (excludedFrom != null && !excludedFrom.isBlank()) {
+            sql.append(" AND NOT EXISTS (SELECT 1 FROM collection_exclusions ce ")
+                    .append("JOIN collections cx ON ce.collection_id = cx.id ")
+                    .append("WHERE cx.name = ? AND ce.image_id = i.id) ");
+            params.add(excludedFrom);
         }
 
         sql.append(" LIMIT ? OFFSET ?");

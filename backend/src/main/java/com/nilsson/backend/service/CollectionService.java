@@ -205,7 +205,7 @@ public class CollectionService {
                 if (f.rating() != null && !f.rating().isBlank()) searchFilters.put("Rating", List.of(f.rating()));
             }
             String query = (f != null && f.prompt() != null && !f.prompt().isEmpty()) ? String.join(" ", f.prompt()) : null;
-            return searchRepository.findPaths(query, searchFilters, null, 0, 4);
+            return searchRepository.findPreviewPaths(query, searchFilters, collectionName, 4);
         }
         return collectionRepository.getFilePaths(collectionName);
     }

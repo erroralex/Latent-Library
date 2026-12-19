@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SearchRepositoryTest {
 
+    private DataSource dataSource;
     private SearchRepository searchRepository;
     private ImageRepository imageRepository;
     private ImageMetadataRepository metadataRepository;
@@ -43,11 +44,14 @@ class SearchRepositoryTest {
     @BeforeEach
     void setUp() throws Exception {
         Path tempDb = Files.createTempFile("test-search", ".db");
-        DataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDb.toAbsolutePath());
+        dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDb.toAbsolutePath());
 
         try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
             stmt.executeUpdate("CREATE TABLE IF NOT EXISTS images (id INTEGER PRIMARY KEY AUTOINCREMENT, file_path TEXT UNIQUE, file_hash TEXT, is_starred BOOLEAN DEFAULT 0, rating INTEGER DEFAULT 0, last_scanned INTEGER, is_missing BOOLEAN DEFAULT 0)");
             stmt.executeUpdate("CREATE TABLE IF NOT EXISTS image_metadata (image_id INTEGER, key TEXT, value TEXT, FOREIGN KEY(image_id) REFERENCES images(id))");
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS collections (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL)");
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS collection_images (collection_id INTEGER, image_id INTEGER, PRIMARY KEY (collection_id, image_id))");
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS collection_exclusions (collection_id INTEGER, image_id INTEGER, PRIMARY KEY (collection_id, image_id))");
             stmt.executeUpdate("CREATE VIRTUAL TABLE IF NOT EXISTS metadata_fts USING fts5(image_id UNINDEXED, global_text)");
         }
 
@@ -132,5 +136,18 @@ class SearchRepositoryTest {
         List<String> results = searchRepository.findPaths("forest", filters, null, 0, 10);
 
         assertTrue(results.isEmpty(), "Should return empty if Model and Prompt do not match same image");
+    }
+
+    @Test
+    @DisplayName("Search within a collection should hide its excluded images")
+    void search_ShouldHideExcludedImagesInCollection() throws Exception {
+        try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate("INSERT INTO collections(id, name) VALUES (1, 'Mine'), (2, 'Other')");
+            stmt.executeUpdate("INSERT INTO collection_images(collection_id, image_id) SELECT c.id, i.id FROM collections c, images i");
+            stmt.executeUpdate("INSERT INTO collection_exclusions(collection_id, image_id) SELECT 1, id FROM images WHERE file_path = '/img/cat_space.png'");
+        }
+
+        assertEquals(List.of("/img/dog_forest.png"), searchRepository.findPaths(null, null, "Mine", 0, 10));
+        assertEquals(2, searchRepository.findPaths(null, null, "Other", 0, 10).size());
     }
 }
