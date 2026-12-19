@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -338,15 +339,35 @@ public class CollectionRepository {
                 .update();
     }
 
-    public void addSmartImage(String collectionName, int imageId) {
-        if (collectionName == null || collectionName.isBlank()) {
+    @Transactional
+    public void addSmartImages(String collectionName, List<Integer> imageIds) {
+        if (collectionName == null || collectionName.isBlank() || imageIds == null || imageIds.isEmpty()) {
             return;
         }
-        String sql = "INSERT OR IGNORE INTO collection_images (collection_id, image_id, added_at, is_manual) SELECT id, ?, ?, 0 FROM collections WHERE name = ?";
-        jdbcClient.sql(sql)
-                .param(imageId)
-                .param(System.currentTimeMillis())
+
+        Integer collectionId = jdbcClient.sql(SELECT_COLLECTION_ID_BY_NAME)
                 .param(collectionName.trim())
-                .update();
+                .query(Integer.class)
+                .optional()
+                .orElseThrow(() -> new ValidationException(COLLECTION_NOT_FOUND_PREFIX + collectionName));
+
+        long now = System.currentTimeMillis();
+        int batchSize = 500;
+        for (int i = 0; i < imageIds.size(); i += batchSize) {
+            List<Integer> batch = imageIds.subList(i, Math.min(i + batchSize, imageIds.size()));
+            String sql = "INSERT OR IGNORE INTO collection_images (collection_id, image_id, added_at, is_manual) VALUES "
+                    + String.join(", ", Collections.nCopies(batch.size(), "(?, ?, ?, 0)"));
+
+            List<Object> params = new java.util.ArrayList<>();
+            for (Integer imageId : batch) {
+                params.add(collectionId);
+                params.add(imageId);
+                params.add(now);
+            }
+
+            jdbcClient.sql(sql)
+                    .params(params)
+                    .update();
+        }
     }
 }

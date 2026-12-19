@@ -50,7 +50,7 @@ const newFileName = ref('');
 const fileToRename = ref(null);
 
 const handleKeydown = (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (['INPUT', 'TEXTAREA'].includes(e.target.tagName) || e.target.getAttribute('role') === 'combobox') return;
 
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
     e.preventDefault();

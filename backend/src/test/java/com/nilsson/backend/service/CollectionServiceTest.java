@@ -4,6 +4,11 @@ import com.nilsson.backend.model.CreateCollectionRequest;
 import com.nilsson.backend.repository.CollectionRepository;
 import com.nilsson.backend.repository.ImageRepository;
 import com.nilsson.backend.repository.SearchRepository;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -72,5 +77,16 @@ class CollectionServiceTest {
         collectionService.deleteCollection("OldStuff");
 
         verify(collectionRepository).delete("OldStuff");
+    }
+
+    @Test
+    @DisplayName("Smart collection previews should apply the collection's exclusions")
+    void getPreviewPaths_SmartCollection_ShouldApplyExclusions() {
+        when(collectionRepository.get("Smart"))
+                .thenReturn(Optional.of(new CreateCollectionRequest("Smart", true, null)));
+        when(searchRepository.findPreviewPaths(isNull(), anyMap(), eq("Smart"), eq(4)))
+                .thenReturn(List.of("/kept.png"));
+
+        assertEquals(List.of("/kept.png"), collectionService.getPreviewPaths("Smart"));
     }
 }

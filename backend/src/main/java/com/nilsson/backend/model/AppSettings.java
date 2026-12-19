@@ -26,6 +26,7 @@ import java.util.List;
 public class AppSettings {
     private String lastFolder;
     private String theme = "neon";
+    private ImageSort sort = ImageSort.NEWEST;
     private List<String> excludedPaths = new ArrayList<>();
     private SpeedSorterSettings speedSorter = new SpeedSorterSettings();
     private List<String> customPromptNodes = new ArrayList<>();
@@ -45,6 +46,14 @@ public class AppSettings {
 
     public void setTheme(String theme) {
         this.theme = theme;
+    }
+
+    public ImageSort getSort() {
+        return sort;
+    }
+
+    public void setSort(ImageSort sort) {
+        this.sort = sort != null ? sort : ImageSort.NEWEST;
     }
 
     public List<String> getExcludedPaths() {

@@ -8,18 +8,23 @@
 - **Purpose:** High-performance local-first desktop asset manager for AI image generation ecosystem with SQLite FTS5 search, Smart Collections, and live hot-folder monitoring.
 - **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 31 (Desktop Shell)
 - **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run dist`
-- **Test:** Backend: `cd backend && ./mvnw test`
+- **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
+  (CI runs both, see `.github/workflows/ci.yml`)
 - **Run locally:** Backend: `cd backend && ./mvnw spring-boot:run` | Frontend: `cd frontend && npm run dev` | Electron: `cd electron && npm start`
 - **Status:** `HANDOVER.md` (current state, next steps, decisions in force).
 
 ## Key utilities (do not re-implement)
 
 - **`ImageController.requireReadableFile()`**: guard for any endpoint that streams a file.
+- **`ImageSort`** (`model/ImageSort.java`): the only source of `ORDER BY` for image
+  listings; each value matches an index from the `V3` or `V4` migration.
 - **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
 - **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
 - **`APP_DATA_DIR`** (`logback-spring.xml`): base for any log path inside the data directory.
 - **`frontend/src/components/ds/*`** (`LButton`, `LInput`, `LSwitch`, `LDialog`, ...): Latent
   Design System primitives; prefer them over raw PrimeVue.
+- **`UserDataManager.recordFileStats(file)`**: stores a file's modified time and size.
+  Call it wherever a file is registered or seen changed, or date and size sorts go stale.
 - **`store.refreshNav()`** (`stores/browser.js`): refreshes the sidebar folder/collection tree.
 
 ## Key architecture facts
@@ -57,6 +62,12 @@
 - **Pinia has no compile-time check** on action names (no TypeScript). After renaming an
   action, grep `views/` and `components/` for the old name; a `catch` that only logs hides
   the typo.
+- **`store.listVersion`** (`stores/browser.js`): every reload of the image list increments
+  it. Capture it before an `await` and drop the response if it changed.
+- **Toolbar dropdown focus:** PrimeVue refocuses a `Dropdown` when it closes, and the
+  gallery ignores keys from a `combobox`. Wire `@hide="releaseFocus"` on new ones.
+- **Locale:** `FileSize` metadata is formatted in the machine's locale (decimal comma
+  possible). Compare or sort on `images.file_size`, not the text.
 - **`electron/splash.html`** carries its own copy of the brand mark and gets the version
   injected from `main.js`; update both when branding changes.
 - **PrimeVue/Vue:** `v-tooltip` on a non-editable `Dropdown` throws (wrap it);
@@ -154,8 +165,9 @@
      truth), `frontend/package.json`, and `backend/pom.xml`; rebuild the frontend
      (`cd frontend && npm run build`) so the committed bundle matches; commit.
   2. PR `development` into `main`, then PR `main` into `release`.
-  3. The push to `release` runs `.github/workflows/build.yml`: **prepare** fails if tag
-     `v<version>` already exists, otherwise tags the commit and creates a draft;
+  3. The push to `release` runs `.github/workflows/build.yml`: **test** (`ci.yml`) runs
+     first, so a failure tags nothing; **prepare** fails if tag `v<version>` already
+     exists, otherwise tags the commit and creates a draft;
      **build** runs on Windows, Linux, macOS; **publish** makes the release public
      only if all three builds passed, so a failed build leaves a draft.
 

@@ -1,5 +1,10 @@
 package com.nilsson.backend.controller;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
+import com.nilsson.backend.model.ImageSort;
+import com.nilsson.backend.model.AppSettings;
 import com.nilsson.backend.config.AppConfig.AppInfo;
 import com.nilsson.backend.service.FtsService;
 import com.nilsson.backend.service.PathService;
@@ -89,5 +94,26 @@ class SystemControllerTest {
     void rebuildFtsIndex_ShouldReturnAccepted() throws Exception {
         mockMvc.perform(post("/api/system/rebuild-fts-index"))
                 .andExpect(status().isAccepted());
+    }
+
+    @Test
+    @DisplayName("GET /api/system/sort should return the saved sort")
+    void getSort_ShouldReturnSavedSort() throws Exception {
+        AppSettings settings = new AppSettings();
+        settings.setSort(ImageSort.NAME_ASC);
+        when(userDataManager.getSettings()).thenReturn(settings);
+
+        mockMvc.perform(get("/api/system/sort"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"sort\":\"NAME_ASC\"}"));
+    }
+
+    @Test
+    @DisplayName("POST /api/system/sort should reject an unknown sort without saving")
+    void setSort_UnknownSort_ShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(post("/api/system/sort").param("sort", "RANDOM"))
+                .andExpect(status().isBadRequest());
+
+        verify(userDataManager, never()).updateSettings(any());
     }
 }

@@ -26,7 +26,14 @@ CREATE TABLE IF NOT EXISTS images
     is_missing
         BOOLEAN
         DEFAULT
-            0
+            0,
+    file_modified
+        INTEGER, -- epoch milliseconds
+    file_size
+        INTEGER, -- bytes
+    file_name
+        TEXT
+        GENERATED ALWAYS AS (substr(file_path, length(rtrim(file_path, replace(file_path, '/', ''))) + 1)) VIRTUAL
 );
 
 -- Table for parsed metadata (Key-Value pairs per image)
@@ -130,3 +137,6 @@ CREATE INDEX IF NOT EXISTS idx_file_path ON images (file_path);
 CREATE INDEX IF NOT EXISTS idx_file_hash ON images (file_hash);
 CREATE INDEX IF NOT EXISTS idx_tags_text ON image_tags (tag);
 CREATE INDEX IF NOT EXISTS idx_images_is_missing ON images (is_missing);
+CREATE INDEX IF NOT EXISTS idx_images_sort_date ON images (COALESCE(file_modified, last_scanned, 0) DESC, file_path ASC);
+CREATE INDEX IF NOT EXISTS idx_images_sort_size ON images (file_size DESC, file_path ASC);
+CREATE INDEX IF NOT EXISTS idx_images_sort_name ON images (file_name COLLATE NOCASE, file_path);

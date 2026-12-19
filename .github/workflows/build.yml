@@ -17,8 +17,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Nothing is tagged or built unless the tests pass.
+  test:
+    name: Test
+    uses: ./.github/workflows/ci.yml
+
   prepare:
     name: Tag and create draft release
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}

@@ -1,6 +1,7 @@
 package com.nilsson.backend.controller;
 
 import com.nilsson.backend.model.ImageDTO;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.service.IndexingService;
 import com.nilsson.backend.service.IndexingStatusTracker;
 import com.nilsson.backend.service.PathService;
@@ -68,7 +69,7 @@ class LibraryControllerTest {
         String path = System.getProperty("java.io.tmpdir");
         when(pathService.resolve(any())).thenReturn(new File(path));
         
-        when(userDataManager.getImagesInFolderPaginated(any(), eq(false), any(Pageable.class)))
+        when(userDataManager.getImagesInFolderPaginated(any(), eq(false), any(Pageable.class), eq(ImageSort.NEWEST)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(new ImageDTO("test.png", 0, ""))));
 
         mockMvc.perform(post("/api/library/scan")
@@ -76,6 +77,13 @@ class LibraryControllerTest {
                 .andExpect(status().isOk());
 
         verify(indexingService).indexFolder(any(File.class), eq(false));
-        verify(userDataManager).getImagesInFolderPaginated(any(File.class), eq(false), any(Pageable.class));
+        verify(userDataManager).getImagesInFolderPaginated(any(File.class), eq(false), any(Pageable.class), eq(ImageSort.NEWEST));
+    }
+
+    @Test
+    @DisplayName("POST /api/library/scan should reject an unknown sort")
+    void scanFolder_UnknownSort_ShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(post("/api/library/scan").param("path", "x").param("sort", "RANDOM"))
+                .andExpect(status().isBadRequest());
     }
 }

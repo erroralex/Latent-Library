@@ -1,5 +1,6 @@
 package com.nilsson.backend.controller;
 
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.config.AppConfig.AppInfo;
 import com.nilsson.backend.exception.ApplicationException;
 import com.nilsson.backend.exception.ResourceNotFoundException;
@@ -273,6 +274,17 @@ public class SystemController {
     @GetMapping("/theme")
     public ResponseEntity<Map<String, String>> getTheme() {
         return ResponseEntity.ok(Map.of("theme", userDataManager.getSettings().getTheme()));
+    }
+
+    @GetMapping("/sort")
+    public ResponseEntity<Map<String, ImageSort>> getSort() {
+        return ResponseEntity.ok(Map.of("sort", userDataManager.getSettings().getSort()));
+    }
+
+    @PostMapping("/sort")
+    public ResponseEntity<Void> setSort(@RequestParam ImageSort sort) {
+        userDataManager.updateSettings(s -> s.setSort(sort));
+        return ResponseEntity.ok().build();
     }
 
     @PostMapping("/theme")

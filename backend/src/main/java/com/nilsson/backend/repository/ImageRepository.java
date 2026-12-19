@@ -3,6 +3,7 @@ package com.nilsson.backend.repository;
 import com.nilsson.backend.exception.ApplicationException;
 import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.ImageInfo;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,6 +66,7 @@ public class ImageRepository {
             SELECT
                 i.file_path,
                 i.rating,
+                COALESCE(i.file_modified, i.last_scanned, 0) as modified,
                 (SELECT value FROM image_metadata WHERE image_id = i.id AND key = 'Model' LIMIT 1) as model
             FROM images i
             WHERE i.file_path IN (""" + placeholders + ")";
@@ -74,7 +76,8 @@ public class ImageRepository {
                 .query((rs, rowNum) -> new ImageInfo(
                         rs.getString("file_path"),
                         rs.getInt("rating"),
-                        rs.getString("model")
+                        rs.getString("model"),
+                        rs.getLong("modified")
                 ))
                 .list()
                 .stream()
@@ -87,9 +90,10 @@ public class ImageRepository {
      * @param folderPath The absolute path of the root folder to search.
      * @param recursive  If true, includes images from all subdirectories.
      * @param pageable   The pagination information (page number and size).
+     * @param sort       The sort order.
      * @return A {@link Page} containing the list of file paths for the requested chunk.
      */
-    public Page<String> findPathsByFolder(String folderPath, boolean recursive, Pageable pageable) {
+    public Page<String> findPathsByFolder(String folderPath, boolean recursive, Pageable pageable, ImageSort sort) {
         String normalizedPath = folderPath.replace("\\", "/");
         String countSql;
         String querySql;
@@ -97,14 +101,14 @@ public class ImageRepository {
 
         if (recursive) {
             countSql = "SELECT COUNT(*) FROM images WHERE file_path LIKE ? || '%'";
-            querySql = "SELECT file_path FROM images WHERE file_path LIKE ? || '%' ORDER BY last_scanned DESC, file_path ASC LIMIT ? OFFSET ?";
+            querySql = "SELECT file_path FROM images WHERE file_path LIKE ? || '%' ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
             params = List.of(normalizedPath, pageable.getPageSize(), pageable.getOffset());
         } else {
             String globPattern = normalizedPath + "/*";
             String excludePattern = normalizedPath + "/*/*";
             
             countSql = "SELECT COUNT(*) FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ?";
-            querySql = "SELECT file_path FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ? ORDER BY last_scanned DESC, file_path ASC LIMIT ? OFFSET ?";
+            querySql = "SELECT file_path FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ? ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
             params = List.of(globPattern, excludePattern, pageable.getPageSize(), pageable.getOffset());
         }
 
@@ -210,6 +214,43 @@ public class ImageRepository {
             log.error("Error during streaming library traversal", e);
             throw new ApplicationException("Failed to traverse image library.", e);
         }
+    }
+
+    /** An image row's id and stored path. */
+    public record ImagePath(int id, String path) {
+    }
+
+    /** A file's modified time (epoch milliseconds) and size in bytes; null until recorded. */
+    public record FileStats(Long modified, Long size) {
+    }
+
+    public FileStats getFileStats(String path) {
+        return jdbcClient.sql("SELECT file_modified, file_size FROM images WHERE file_path = ?")
+                .param(path)
+                .query((rs, rowNum) -> new FileStats(
+                        rs.getObject("file_modified") == null ? null : rs.getLong("file_modified"),
+                        rs.getObject("file_size") == null ? null : rs.getLong("file_size")))
+                .optional()
+                .orElse(new FileStats(null, null));
+    }
+
+    @Transactional
+    public void updateFileStats(String path, long modified, long size) {
+        jdbcClient.sql("UPDATE images SET file_modified = ?, file_size = ? WHERE file_path = ?")
+                .param(modified)
+                .param(size)
+                .param(path)
+                .update();
+    }
+
+    /** Pages by id (primary key), so rows that stay unfilled are not returned twice. */
+    public List<ImagePath> findWithoutFileStats(int afterId, int limit) {
+        return jdbcClient.sql("SELECT id, file_path FROM images WHERE id > ? "
+                        + "AND (file_modified IS NULL OR file_size IS NULL) ORDER BY id LIMIT ?")
+                .param(afterId)
+                .param(limit)
+                .query((rs, rowNum) -> new ImagePath(rs.getInt("id"), rs.getString("file_path")))
+                .list();
     }
 
     public int getRating(String path) {

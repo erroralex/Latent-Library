@@ -134,6 +134,13 @@
     overflow: hidden !important;
 }
 
+/* Toolbar dropdowns sit on surface-1 and size to their content. */
+.browser-toolbar-glass .p-dropdown {
+    background: var(--color-surface-1, #14151B) !important;
+    max-width: 220px;
+    min-width: 110px;
+}
+
 .p-dropdown .p-dropdown-label {
     background: transparent !important;
     border: none !important;
