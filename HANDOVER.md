@@ -50,7 +50,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - On `development`, pushed but unreleased: gallery and collection sorting by date,
   name (issue #89) or file size, with the V3 and V4 migrations and a startup backfill. Same work removed the
   2,000 limit on smart collections and fixed blacklisted images reappearing in them.
-  Checked in a headless browser on a copy of the library; not yet tried in the Electron app.
+  Confirmed working in the desktop app.
 - Released 1.2.2. Recent work: SonarQube Tier 1 cleanups (merged nested ifs, explicit
   `Clock`, default `case`), and a restored Steps-parsing fallback in `CommonStrategy`
   after a lint refactor silently dropped it (regression tests added).
@@ -71,18 +71,17 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Try sorting in the desktop app** before releasing it.
-2. **Next release:** bump the version first (see `Packaging.md`), then PR `main` into
+1. **Next release** (includes sorting, issue #89): bump the version first (see `Packaging.md`), then PR `main` into
    `release`. With `v1.2.2` already tagged, merging before a bump fails at prepare
    (intended guard). This first run is also the first end-to-end test of the workflow.
-3. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
+2. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
    component refactor. Waits on nothing.
-4. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
+3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
    and fold it into `npm run lint`.
-5. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
-   `LSwitch`, `LInput`, `LSlider`. Needs step 3 first. `Dialog`, `Card`, `Button` need
+4. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
+   `LSwitch`, `LInput`, `LSlider`. Needs step 2 first. `Dialog`, `Card`, `Button` need
    DS work (`LDialog` has no focus trap or scroll lock) before they can be swapped.
-6. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
