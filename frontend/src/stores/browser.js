@@ -70,7 +70,9 @@ export const useBrowserStore = defineStore('browser', {
         isIndexing: false,
         totalFilesToScan: 0,
         filesProcessed: 0,
-        indexingPollInterval: null
+        indexingPollInterval: null,
+        // Idle status polls left before the filters are reloaded after a scan.
+        filterReloadIn: 0
     }),
 
     getters: {
@@ -161,6 +163,11 @@ export const useBrowserStore = defineStore('browser', {
                     if (status.isIndexing || status.totalFiles > 0) {
                         this.totalFilesToScan = status.totalFiles;
                         this.filesProcessed = status.processedFiles;
+                    }
+
+                    const settled = !status.isIndexing && this.filterReloadIn > 0 && --this.filterReloadIn === 0;
+                    if (settled || (wasIndexing && !status.isIndexing)) {
+                        await this.loadFilters();
                     }
 
                     // A folder opened for the first time returns an empty page while its
@@ -414,6 +421,9 @@ export const useBrowserStore = defineStore('browser', {
                         skipIndex: reorderOnly
                     }
                 });
+                // The index adds models, samplers and LoRAs. The server starts it only after
+                // listing the folder, so the next idle polls do not yet say it has run.
+                if (!reorderOnly) this.filterReloadIn = 4;
                 if (version !== this.listVersion) return;
 
                 const pageData = response.data;

@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createPinia, setActivePinia} from 'pinia';
 import api from '../services/api';
 import {useBrowserStore} from './browser';
@@ -164,5 +164,53 @@ describe('Auto-Show Latest', () => {
         await store.refreshCurrentFolder();
 
         expect(store.files[0].path).toBe(`${LIB}/s0.png`);
+    });
+});
+
+describe('filters', () => {
+    // The server answers the status poll with `indexing`, and knows one model once `indexed`.
+    let indexing;
+    let indexed;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        indexing = false;
+        indexed = false;
+        api.get.mockImplementation(async url => {
+            if (url === '/library/indexing-status') {
+                return {data: {isIndexing: indexing, totalFiles: 250, processedFiles: 0}};
+            }
+            if (url === '/images/filters') {
+                return {data: {models: indexed ? ['flux'] : [], samplers: [], loras: []}};
+            }
+            return {data: {sort: 'NEWEST'}};
+        });
+    });
+
+    afterEach(() => {
+        store.stopIndexingPoll();
+        vi.useRealTimers();
+    });
+
+    it('reloads them when a new folder has been indexed', async () => {
+        indexing = true;
+        await store.loadFolder(LIB);
+        store.startIndexingPoll();
+        await vi.advanceTimersByTimeAsync(500);
+        indexing = false;
+        indexed = true;
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(store.availableModels).toEqual(['All', 'flux']);
+    });
+
+    it('reloads them when indexing starts and ends between two polls', async () => {
+        store.startIndexingPoll();
+        await store.loadFolder(LIB);
+        await vi.advanceTimersByTimeAsync(500);
+        indexed = true;
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(store.availableModels).toEqual(['All', 'flux']);
     });
 });
