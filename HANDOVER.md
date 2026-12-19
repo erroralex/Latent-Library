@@ -69,7 +69,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 - CI added (`.github/workflows/ci.yml`): backend tests, frontend tests and build, on pushes
   to `development` and `main`, PRs into `main` and `release`, and before every release.
-  It has not run on GitHub yet, and the backend tests have never run on Linux.
+  First run on `development` passed, both jobs. The release gate has not run yet.
 
 ---
 
