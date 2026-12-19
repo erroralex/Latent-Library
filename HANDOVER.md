@@ -61,16 +61,15 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - Branch and release flow set up (2026-12-19): `development` (default) -> `main` ->
   `release`, with `main` and `release` protected and a release workflow on `release`.
   Documented in `AGENTS.md` (Branches & releases), `Packaging.md`, `CONTRIBUTING.md`.
-  Lives on `development` in PR #90 until merged; `main` still has the old
-  tag-triggered workflow.
+  Merged to `main` in PR #90; `release` itself has not been updated yet.
 
 ---
 
 ## 3. Next steps (in order)
 
-1. **Merge PR #90** (`development` into `main`) to bring the new workflow and docs to
-   `main`. Do not merge `main` into `release` until a version bump is in: with `v1.2.2`
-   already tagged, the release run fails at prepare (intended guard).
+1. **Next release:** bump the version first (see `Packaging.md`), then PR `main` into
+   `release`. With `v1.2.2` already tagged, merging before a bump fails at prepare
+   (intended guard). This first run is also the first end-to-end test of the workflow.
 2. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
    component refactor. Waits on nothing.
 3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
