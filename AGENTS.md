@@ -96,6 +96,9 @@
   the patterns already there.
 - Check `.agents/skills/` for an applicable skill before starting specialized work
   (framework setup, UI design, reviews); use it if its description matches the task.
+- Newly found issues that affect only the Java or Electron app, not the Rust version, go in
+  `docs/issues/java-only-issues.md` (local, gitignored: never commit it). Say whether each was
+  measured, confirmed by a test, or only read from code.
 - Scratch documents (plans, code-review reports, SonarQube findings, design notes)
   go under `docs/<type>/` (e.g. `docs/plans/`, `docs/reviews/`, `docs/sonarqube/`);
   gitignored, never committed. Name each file `<type>-<date>-<slug>.md` with a
