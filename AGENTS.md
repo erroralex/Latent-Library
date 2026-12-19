@@ -63,11 +63,12 @@
   `backdrop-filter` breaks `position: fixed` descendants (use `<Teleport to="body">`);
   virtualized cards are recycled (reset per-item state on a key `watch`); PrimeFlex utilities
   lose specificity to the theme (verify computed style).
-- **Releases:** a tag push (`v*`) builds via `.github/workflows/build.yml` and
-  `electron-builder` publishes a *draft* release; finish with
-  `gh release edit vX.Y.Z --draft=false`. Do not add a second upload step to the workflow
-  while `GH_TOKEN` is set on the build step (422 `already_exists`). Moving an existing tag
-  means deleting it locally and on `origin` first.
+- **Releases:** a push to `release` runs `.github/workflows/build.yml`: it tags
+  `v<electron/package.json version>`, creates a draft, builds all three OSes, and publishes
+  only if every build passed. It fails fast if the tag exists, so bump the version in
+  `electron/package.json`, `frontend/package.json` and `backend/pom.xml` first (steps in
+  `Packaging.md`). `electron-builder` uploads the assets; do not add a second upload step
+  while `GH_TOKEN` is set on the build step (422 `already_exists`).
 
 ## Workflow
 
@@ -122,8 +123,9 @@
 ## Git
 
 - Branches: `development` is the default branch; commit and push there. Changes
-  reach `main` only through a pull request from `development`. Release tags are
-  cut from `main`.
+  reach `main` only through a PR from `development`, and `release` only through a PR
+  from `main`; merging into `release` publishes a GitHub release. Never push tags by
+  hand; the release workflow creates them.
 - Small commits, one logical change each. Imperative subject line ≤ 72 chars;
   body explains *why* when it isn't obvious.
 - Before committing: update `HANDOVER.md` at the project root to the new state.

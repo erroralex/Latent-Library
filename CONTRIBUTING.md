@@ -39,7 +39,11 @@ that applies to all contributions, human or AI-assisted.
 *   **Java:** Follow standard Java conventions. Use 4 spaces for indentation.
 *   **Vue/JS:** Use 2 spaces for indentation. Follow Vue 3 Composition API best practices.
 
-## Pull Requests
+## Branches & Pull Requests
 
-*   Create a feature branch.
-*   Submit a PR with a clear description of changes.
+*   `development` is the default branch. Branch off it (or push to it directly if you are a
+    maintainer) and open your PR against `development`, with a clear description of the changes.
+*   `main` only changes through a PR from `development`, and `release` only through a PR from
+    `main`. Both are protected.
+*   Merging into `release` builds and publishes a new GitHub release. See
+    [Packaging.md](Packaging.md) for the release steps.

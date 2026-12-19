@@ -92,9 +92,13 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-19: Releases are cut by merging `main` into `release`; the workflow tags,
+  builds, and auto-publishes (draft only if a build fails). Replaces manual tag pushes,
+  because hand-made tags and the manual un-draft step were both easy to get wrong.
 - 2026-12-19: `development` is the default branch and takes all pushes; `main` is
-  updated only by PR from `development`, because `main` is what releases are tagged
-  from and should only receive reviewed changes.
+  updated only by PR from `development`, so it only receives reviewed changes.
+  `main` and `release` are protected (PR required, admins included, 0 approvals so a
+  solo maintainer can merge).
 - 2026-12-19: Handover file stays `HANDOVER.md` (the kit's template says `Handover.md`),
   because the name is already in use here and in commit history. `AGENTS.md` refers to it
   by this name.
@@ -111,8 +115,6 @@ Newest first.
   into `~/.claude.json` and `~/.claude/settings.json` (all projects on this machine,
   deliberately), not this repo. The `sonar analyze agentic` CLI fallback needs a
   Vortex-eligible org, which Community Edition is not.
-- Each tagged release lands as a draft (electron-builder default); publishing is a
-  manual last step (see `AGENTS.md`).
 - Frontend build output (`backend/src/main/resources/static/`) is committed, because
   Spring serves it from the jar.
 - Lint-driven fixes get the same behavioral verification as manual changes, because the
