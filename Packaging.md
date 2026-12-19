@@ -12,8 +12,10 @@ using GitHub Actions. To build an executable on your own machine instead, see
 | `main` | Reviewed, release-ready code | Pull request from `development` only |
 | `release` | Every push cuts a release | Pull request from `main` only |
 
-`main` and `release` are protected: direct pushes and force-pushes are rejected for everyone,
-admins included.
+`main` and `release` are protected: direct pushes are rejected and a PR is required. Repository
+admins (the owner) can bypass this to push directly or merge without the PR rules; use it
+sparingly, since a direct push to `release` cuts a release immediately. Force-pushes and
+branch deletion are blocked for everyone.
 
 ---
 

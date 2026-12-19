@@ -97,8 +97,9 @@ Newest first.
   because hand-made tags and the manual un-draft step were both easy to get wrong.
 - 2026-12-19: `development` is the default branch and takes all pushes; `main` is
   updated only by PR from `development`, so it only receives reviewed changes.
-  `main` and `release` are protected (PR required, admins included, 0 approvals so a
-  solo maintainer can merge).
+  `main` and `release` are protected (PR required, 0 approvals so a solo maintainer
+  can merge, no force-push or deletion). Admins may bypass, so the owner can override
+  in an emergency.
 - 2026-12-19: Handover file stays `HANDOVER.md` (the kit's template says `Handover.md`),
   because the name is already in use here and in commit history. `AGENTS.md` refers to it
   by this name.
