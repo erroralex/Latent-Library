@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 189, frontend 10._
+_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 192, frontend 10._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -50,6 +50,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **Released:** 1.3.0 (2026-12-19): sorting by date, name or size (issue #89), no smart
   collection limit, and fixes in collections, Duplicate Detective and Auto-Show Latest.
   `development`, `main` and `release` carry it.
+- **Search index (unreleased):** `V5` adds `image_metadata(image_id, key)`. Without it every
+  per image metadata lookup scanned the table; the Phase 0 baseline measured search on 5,000
+  images at 1.8 s without it and 39 ms with it.
 - **CI** (`.github/workflows/ci.yml`) and the release workflow have both run successfully
   end to end. Release notes are set by hand with `gh release edit`; the workflow only
   generates a default.
