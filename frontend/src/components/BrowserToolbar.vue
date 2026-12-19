@@ -359,26 +359,6 @@ onUnmounted(() => {
     color: var(--color-accent-primary, #4FD8D0) !important;
 }
 
-:deep(.p-dropdown) {
-    background: var(--color-surface-1, #14151B) !important;
-    border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
-    color: var(--color-text-primary, #F2F3F7) !important;
-    border-radius: var(--radius-sm, 6px) !important;
-    max-width: 220px;
-    min-width: 110px;
-}
-
-:deep(.p-dropdown .p-dropdown-label) {
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    color: var(--color-text-primary, #F2F3F7) !important;
-    flex: 1 1 0% !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    display: block !important;
-}
-
 @keyframes pulse {
     0% { opacity: 1; }
     50% { opacity: 0.7; }
