@@ -47,45 +47,38 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 2. Where we are
 
-- On `development`, pushed but unreleased: gallery and collection sorting by date,
-  name (issue #89) or file size, with the V3 and V4 migrations and a startup backfill. Same work removed the
-  2,000 limit on smart collections and fixed blacklisted images reappearing in them.
-  Confirmed working in the desktop app.
-- Released 1.2.2. Recent work: SonarQube Tier 1 cleanups (merged nested ifs, explicit
-  `Clock`, default `case`), and a restored Steps-parsing fallback in `CommonStrategy`
-  after a lint refactor silently dropped it (regression tests added).
-- README screenshots are current (eight, in `frontend/src/assets/screenshots/`).
-- AI setup aligned with the drop-in-brain kit (2026-12-19): `AGENTS.md` is the rulebook,
-  `CLAUDE.md` and `GEMINI.md` are `@AGENTS.md` shims, `.claude/settings.json` holds the
-  allowlist, `.agents/skills/` holds eight skills (custom: `ai-setup-doctor`, `api-design`,
-  `spring-security`, `sql-migrations`; vendored and pinned in `skills-lock.json`:
-  `java-springboot`, `frontend-design`, `web-design-guidelines`, `vue`).
-  `.claude/skills` is a gitignored junction to `.agents/skills`; recreate it after a
-  fresh clone (`ai-setup-doctor` checks it).
-- Branch and release flow set up (2026-12-19): `development` (default) -> `main` ->
-  `release`, with `main` and `release` protected and a release workflow on `release`.
-  Documented in `AGENTS.md` (Branches & releases), `Packaging.md`, `CONTRIBUTING.md`.
-  Merged to `main` in PR #90; `release` itself has not been updated yet.
-
-- CI added (`.github/workflows/ci.yml`): backend tests, frontend tests and build, on pushes
-  to `development` and `main`, PRs into `main` and `release`, and before every release.
-  First run on `development` passed, both jobs. The release gate has not run yet.
+- **Unreleased, on `development` only:** gallery and collection sorting by date, name
+  (issue #89) or file size, with the V3 and V4 migrations and a startup backfill. The same
+  work removed the 2,000 limit on smart collections and fixed two bugs: blacklisted images
+  reappearing, and "Keep Largest Filesize" trashing the larger duplicate on comma-decimal
+  locales. Sorting is confirmed working in the desktop app.
+- **Released:** 1.2.2. `main` is behind `development`; `release` has not been updated
+  since the branch flow was set up.
+- **CI** (`.github/workflows/ci.yml`) passed its first run on `development`. The release
+  gate that calls it has not run yet.
+- README screenshots predate the sort dropdown.
+- AI setup: eight skills in `.agents/skills/` (vendored ones pinned in `skills-lock.json`).
+  `.claude/skills` is a gitignored junction to it; recreate it after a fresh clone
+  (`ai-setup-doctor` checks it).
 
 ---
 
 ## 3. Next steps (in order)
 
-1. **Next release** (includes sorting, issue #89): bump the version first (see `Packaging.md`), then PR `main` into
-   `release`. With `v1.2.2` already tagged, merging before a bump fails at prepare
-   (intended guard). This first run is also the first end-to-end test of the workflow.
-2. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
+1. **Next release:** bump the version first (see `Packaging.md`), then PR `development`
+   into `main` and `main` into `release`. With `v1.2.2` already tagged, merging before a
+   bump fails at prepare (intended guard). This is also the first end-to-end test of the
+   release workflow. Say in the notes that downgrading resets settings.
+2. **Make the CI checks required** in branch protection for `main` and `release`; today
+   they run but do not block a merge.
+3. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
    set up, but only `stores/browser.js` is covered.
-3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
+4. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
    and fold it into `npm run lint`.
-4. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
-   `LSwitch`, `LInput`, `LSlider`. Needs step 2 first. `Dialog`, `Card`, `Button` need
+5. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
+   `LSwitch`, `LInput`, `LSlider`. Needs step 3 first. `Dialog`, `Card`, `Button` need
    DS work (`LDialog` has no focus trap or scroll lock) before they can be swapped.
-5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+6. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
@@ -103,7 +96,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
   migrations. Move them onto the real migrations when touching them.
 - **Design-system adherence is not enforced.** Raw hex and magic-px violations keep
   reappearing.
-- **`primevue-overrides.css`:** 385 lines, 212 `!important`. The slider-handle `#FFFFFF`
+- **`primevue-overrides.css`:** 397 lines, 213 `!important`. The slider-handle `#FFFFFF`
   border is a deliberate raw value (decorative contrast ring, no DS token to adopt).
 - **No automated test for the logback data-dir path:** logback initializes before test
   property sources attach. Verified manually (run the packaged jar with a `cwd` different
@@ -130,21 +123,13 @@ Newest first.
   can merge, no force-push or deletion). Admins may bypass, so the owner can override
   in an emergency.
 - 2026-12-19: Handover file stays `HANDOVER.md` (the kit's template says `Handover.md`),
-  because the name is already in use here and in commit history. `AGENTS.md` refers to it
-  by this name.
-- 2026-12-19: Hard-won traps moved from this file into `AGENTS.md` "Key architecture
-  facts", because that file is loaded every session and this one is meant to stay short.
-- SonarQube runs locally (Docker `sonarqube:community`, console `localhost:9000`), not
-  SonarQube Cloud, because the repo is private and the Cloud free tier caps private LOC.
-  The CLI is authenticated per machine with
-  `sonar auth login -s http://host.docker.internal:9000`. Use `host.docker.internal`,
-  never `localhost`: the MCP server runs in its own container, where `localhost` is
-  itself, so it can never reach the server (`Connection refused`, deterministic).
-  Verify with `sonar run mcp --debug` before burning a session restart. The MCP tools
-  need Docker running at session start. `sonar integrate claude --global` wired them
-  into `~/.claude.json` and `~/.claude/settings.json` (all projects on this machine,
-  deliberately), not this repo. The `sonar analyze agentic` CLI fallback needs a
-  Vortex-eligible org, which Community Edition is not.
+  because the name is already in use. Durable traps live in `AGENTS.md`, not here.
+- SonarQube runs locally (Docker `sonarqube:community`, `localhost:9000`), not in the
+  Cloud: the repo is private and the free tier caps private LOC. Authenticate with
+  `sonar auth login -s http://host.docker.internal:9000`, never `localhost` (the MCP
+  server runs in its own container). Docker must be up at session start; check with
+  `sonar run mcp --debug`. It is wired in globally, not in this repo. The
+  `sonar analyze agentic` fallback does not work on Community Edition.
 - Frontend build output (`backend/src/main/resources/static/`) is committed, because
   Spring serves it from the jar.
 - Lint-driven fixes get the same behavioral verification as manual changes, because the
@@ -157,6 +142,7 @@ Newest first.
 ```bash
 cd frontend && npm run build                      # writes into backend/src/main/resources/static/
 cd backend  && ./mvnw test                        # unit + slice tests
+cd frontend && npm test                           # Vitest (store tests)
 cd backend  && ./mvnw clean package -DskipTests   # repackage jar after any frontend build
 cd electron && npm run dist                       # packaged desktop app
 # dev: ./mvnw spring-boot:run | npm run dev | npm start (three terminals)
