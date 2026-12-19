@@ -44,6 +44,6 @@ that applies to all contributions, human or AI-assisted.
 *   `development` is the default branch. Branch off it (or push to it directly if you are a
     maintainer) and open your PR against `development`, with a clear description of the changes.
 *   `main` only changes through a PR from `development`, and `release` only through a PR from
-    `main`. Both are protected.
+    `main`. Both are protected; only the repository owner can bypass that.
 *   Merging into `release` builds and publishes a new GitHub release. See
     [Packaging.md](Packaging.md) for the release steps.

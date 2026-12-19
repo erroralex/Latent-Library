@@ -58,19 +58,27 @@ Token files and the four vendored skills should be re-vendored as a suite.
   `java-springboot`, `frontend-design`, `web-design-guidelines`, `vue`).
   `.claude/skills` is a gitignored junction to `.agents/skills`; recreate it after a
   fresh clone (`ai-setup-doctor` checks it).
+- Branch and release flow set up (2026-12-19): `development` (default) -> `main` ->
+  `release`, with `main` and `release` protected and a release workflow on `release`.
+  Documented in `AGENTS.md` (Branches & releases), `Packaging.md`, `CONTRIBUTING.md`.
+  Lives on `development` in PR #90 until merged; `main` still has the old
+  tag-triggered workflow.
 
 ---
 
 ## 3. Next steps (in order)
 
-1. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
+1. **Merge PR #90** (`development` into `main`) to bring the new workflow and docs to
+   `main`. Do not merge `main` into `release` until a version bump is in: with `v1.2.2`
+   already tagged, the release run fails at prepare (intended guard).
+2. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
    component refactor. Waits on nothing.
-2. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
+3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
    and fold it into `npm run lint`.
-3. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
-   `LSwitch`, `LInput`, `LSlider`. Needs step 1 first. `Dialog`, `Card`, `Button` need
+4. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
+   `LSwitch`, `LInput`, `LSlider`. Needs step 2 first. `Dialog`, `Card`, `Button` need
    DS work (`LDialog` has no focus trap or scroll lock) before they can be swapped.
-4. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
