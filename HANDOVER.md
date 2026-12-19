@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.3.0 on `development`, 1.2.2 released. Tests pass locally: backend 188, frontend 10._
+_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 188, frontend 10._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -47,15 +47,12 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 2. Where we are
 
-- **Unreleased, on `development` only:** gallery and collection sorting by date, name
-  (issue #89) or file size, with the V3 and V4 migrations and a startup backfill. The same
-  work removed the 2,000 limit on smart collections and fixed two bugs: blacklisted images
-  reappearing, and "Keep Largest Filesize" trashing the larger duplicate on comma-decimal
-  locales. Sorting is confirmed working in the desktop app.
-- **Released:** 1.2.2. Version bumped to 1.3.0, with a PR from `development` into `main`.
-  `release` has not been updated since the branch flow was set up.
-- **CI** (`.github/workflows/ci.yml`) passed its first run on `development`. The release
-  gate that calls it has not run yet.
+- **Released:** 1.3.0 (2026-12-19): sorting by date, name or size (issue #89), no smart
+  collection limit, and fixes in collections, Duplicate Detective and Auto-Show Latest.
+  `development`, `main` and `release` carry it.
+- **CI** (`.github/workflows/ci.yml`) and the release workflow have both run successfully
+  end to end. Release notes are set by hand with `gh release edit`; the workflow only
+  generates a default.
 - README screenshots predate the sort dropdown.
 - AI setup: eight skills in `.agents/skills/` (vendored ones pinned in `skills-lock.json`).
   `.claude/skills` is a gitignored junction to it; recreate it after a fresh clone
@@ -65,19 +62,16 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Release 1.3.0:** merge the PR into `main`, then PR `main` into `release` (publishes
-   publicly). This is also the first end-to-end test of the release workflow. Say in the
-   release notes that downgrading resets settings.
-2. **Make the CI checks required** in branch protection for `main` and `release`; today
+1. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
-3. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
+2. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
    set up, but only `stores/browser.js` is covered.
-4. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
+3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
    and fold it into `npm run lint`.
-5. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
-   `LSwitch`, `LInput`, `LSlider`. Needs step 3 first. `Dialog`, `Card`, `Button` need
+4. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
+   `LSwitch`, `LInput`, `LSlider`. Needs step 2 first. `Dialog`, `Card`, `Button` need
    DS work (`LDialog` has no focus trap or scroll lock) before they can be swapped.
-6. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
