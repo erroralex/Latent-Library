@@ -45,7 +45,7 @@ const parseResolutionPixels = (resolution) => {
 
 const parseFileSizeBytes = (size) => {
   if (!size) return 0;
-  const clean = size.toUpperCase().replace(/\s/g, '');
+  const clean = size.toUpperCase().replace(/\s/g, '').replace(',', '.');
   const value = parseFloat(clean);
   if (!Number.isFinite(value)) return 0;
   if (clean.endsWith('MB')) return value * 1024 * 1024;
