@@ -7,6 +7,7 @@ import com.nilsson.backend.model.AppSettings;
 import com.nilsson.backend.model.CreateCollectionRequest;
 import com.nilsson.backend.model.ImageDTO;
 import com.nilsson.backend.model.ImageInfo;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import com.nilsson.backend.repository.ImageMetadataRepository;
 import com.nilsson.backend.repository.ImageRepository;
@@ -128,10 +129,10 @@ public class UserDataManager {
      * @param pageable  Pagination information.
      * @return A page of enriched ImageDTOs.
      */
-    public Page<ImageDTO> getImagesInFolderPaginated(File folder, boolean recursive, Pageable pageable) {
+    public Page<ImageDTO> getImagesInFolderPaginated(File folder, boolean recursive, Pageable pageable, ImageSort sort) {
         String folderPath = pathService.getNormalizedAbsolutePath(folder);
         
-        Page<String> pathsPage = imageRepo.findPathsByFolder(folderPath, recursive, pageable);
+        Page<String> pathsPage = imageRepo.findPathsByFolder(folderPath, recursive, pageable, sort);
         
         if (pathsPage.isEmpty()) {
             return Page.empty(pageable);
@@ -145,7 +146,7 @@ public class UserDataManager {
                 .map(path -> {
                     ImageInfo info = infoMap.get(path);
                     if (info != null) {
-                        return new ImageDTO(info.path(), info.rating(), info.model());
+                        return new ImageDTO(info.path(), info.rating(), info.model(), info.modified());
                     }
                     return new ImageDTO(path, 0, "");
                 })
@@ -213,7 +214,8 @@ public class UserDataManager {
         return raw.trim();
     }
 
-    public CompletableFuture<List<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters, int offset, int limit) {
+    public CompletableFuture<List<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters,
+                                                                 ImageSort sort, int offset, int limit) {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 Map<String, List<String>> listFilters = new java.util.HashMap<>();
@@ -229,15 +231,16 @@ public class UserDataManager {
                     }
                 }
 
-                if (collectionName != null && !collectionName.isBlank()) {
+                // Later pages reuse the first page's membership, so paging does not shift.
+                if (offset == 0 && collectionName != null && !collectionName.isBlank()) {
                     try {
-                        collectionService.getFilePathsFromCollection(collectionName);
+                        collectionService.refreshSmartCollection(collectionName);
                     } catch (Exception e) {
                         log.warn("Failed to populate collection {}: {}", collectionName, e.getMessage());
                     }
                 }
 
-                List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, offset, limit);
+                List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, sort, offset, limit);
 
                 return paths.stream()
                         .map(path -> {
@@ -350,16 +353,30 @@ public class UserDataManager {
                 if (!oldFile.exists()) {
                     log.info("Detected file move: {} -> {}", oldPath, path);
                     imageRepo.updatePath(oldPath, path);
+                    recordFileStats(file);
                     return imageRepo.getIdByPath(path);
                 } else {
                     log.debug("Detected file copy: {} and {} share hash {}", oldPath, path, hash);
                 }
             }
 
-            return imageRepo.getOrCreateId(path, hash);
+            int newId = imageRepo.getOrCreateId(path, hash);
+            recordFileStats(file);
+            return newId;
         } catch (Exception e) {
             log.error("Failed to reconcile or register file: {}", file.getAbsolutePath(), e);
             throw new ApplicationException("System failed to register image in database.", e);
+        }
+    }
+
+    /** Stores the file's modified time and size if they differ from the stored ones. */
+    public void recordFileStats(File file) {
+        long modified = file.lastModified();
+        if (modified <= 0) return;
+        String path = pathService.getNormalizedAbsolutePath(file);
+        ImageRepository.FileStats stats = new ImageRepository.FileStats(modified, file.length());
+        if (!stats.equals(imageRepo.getFileStats(path))) {
+            imageRepo.updateFileStats(path, stats.modified(), stats.size());
         }
     }
 
@@ -407,6 +424,7 @@ public class UserDataManager {
 
     public void cacheMetadata(File file, Map<String, String> meta, long dHash) {
         int id = getOrCreateImageIdInternal(file);
+        recordFileStats(file);
         imageMetadataService.cacheMetadata(id, meta, dHash);
     }
 

@@ -210,7 +210,7 @@ public class DuplicateService {
         }
 
         String sql = String.format("""
-                    SELECT i.id, i.file_path, i.%s as hash, i.last_scanned, 
+                    SELECT i.id, i.file_path, i.%s as hash, i.last_scanned, i.file_size, 
                            (SELECT value FROM image_metadata WHERE image_id = i.id AND key = 'Resolution' LIMIT 1) as resolution,
                            (SELECT value FROM image_metadata WHERE image_id = i.id AND key = 'FileSize' LIMIT 1) as filesize
                     FROM images i
@@ -252,7 +252,7 @@ public class DuplicateService {
                     .max(java.util.Comparator.comparing(r -> parseResolution((String) r.get("resolution"))))
                     .orElse(group.get(0));
             case "LARGEST_FILESIZE" -> group.stream()
-                    .max(java.util.Comparator.comparing(r -> parseFileSize((String) r.get("filesize"))))
+                    .max(java.util.Comparator.comparingLong(this::fileSizeOf))
                     .orElse(group.get(0));
             default -> group.stream() // LATEST_SCANNED (Default)
                     .max(java.util.Comparator.comparing(r -> (Long) r.get("last_scanned")))
@@ -270,10 +270,18 @@ public class DuplicateService {
         }
     }
 
+    /** The exact size in bytes; the rounded FileSize text only until that has been recorded. */
+    private long fileSizeOf(Map<String, Object> row) {
+        return row.get("file_size") instanceof Number bytes
+                ? bytes.longValue()
+                : parseFileSize((String) row.get("filesize"));
+    }
+
     private long parseFileSize(String size) {
         if (size == null) return 0;
         try {
-            String clean = size.toUpperCase().replace(" ", "");
+            // The text is formatted in the machine's locale, so the decimal mark may be a comma.
+            String clean = size.toUpperCase().replace(" ", "").replace(',', '.');
             if (clean.endsWith("MB")) return (long) (Double.parseDouble(clean.replace("MB", "")) * 1024 * 1024);
             if (clean.endsWith("KB")) return (long) (Double.parseDouble(clean.replace("KB", "")) * 1024);
             if (clean.endsWith("B")) return Long.parseLong(clean.replace("B", ""));

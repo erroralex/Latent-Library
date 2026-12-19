@@ -7,5 +7,5 @@ package com.nilsson.backend.model;
  * @param rating The user-assigned rating (0-5).
  * @param model The name of the AI model used to generate the image, if available.
  */
-public record ImageInfo(String path, int rating, String model) {
+public record ImageInfo(String path, int rating, String model, long modified) {
 }

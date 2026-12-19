@@ -1,86 +1,107 @@
 # Packaging & Release Guide (GitHub Actions)
 
-This guide explains how to build and release **Latent Library** for Windows, Linux, and macOS using GitHub Actions.
+This guide explains how **Latent Library** is built and released for Windows, Linux, and macOS
+using GitHub Actions. To build an executable on your own machine instead, see
+[BUILDING.md](BUILDING.md).
 
-## Prerequisites
+## Branches
 
-*   You must be on the `development` branch (or whichever branch you are working on).
-*   You must have committed all your latest code changes.
-*   You are using **Git Bash** on Windows.
+| Branch | Role | How it changes |
+|---|---|---|
+| `development` | Default branch; all day-to-day work | Direct pushes |
+| `main` | Reviewed, release-ready code | Pull request from `development` only |
+| `release` | Every push cuts a release | Pull request from `main` only |
+
+`main` and `release` are protected: direct pushes are rejected and a PR is required. Repository
+admins (the owner) can bypass this to push directly or merge without the PR rules; use it
+sparingly, since a direct push to `release` cuts a release immediately. Force-pushes and
+branch deletion are blocked for everyone.
 
 ---
 
-## 1. Commit Your Changes
+## 1. Bump the version (on `development`)
 
-Ensure your local code is up to date and committed.
+The release version is read from `electron/package.json`. Keep all three in step:
+
+*   `"version"` in `electron/package.json`
+*   `"version"` in `frontend/package.json`
+*   the project `<version>` in `backend/pom.xml`
+
+Then rebuild the frontend so the committed bundle carries the new version, and push:
 
 ```bash
-git add .
-git commit -m "Your commit message here"
-git push origin development
+cd frontend && npm run build && cd ..
+git commit -am "Bump version to 1.2.3"
+git push
 ```
 
-## 2. Trigger a Build (Create a Release)
+## 2. Promote `development` to `main`
 
-The build pipeline is triggered **only** when you push a tag starting with `v` (e.g., `v1.0.2`).
+Open a pull request from `development` into `main`, review it, and merge it:
 
-### Option A: New Release (Normal Flow)
+```bash
+gh pr create --base main --head development --title "Release 1.2.3"
+```
 
-If everything is working fine and you want to release a new version (e.g., going from `1.0.2` to `1.0.3`):
+## 3. Release: promote `main` to `release`
 
-1.  **Update Version Numbers:**
-    *   Update `<version>` in `backend/pom.xml`.
-    *   Commit these changes: `git commit -am "Bump version to 1.0.3"` & `git push`.
+Open a pull request from `main` into `release` and merge it. The merge starts the
+**Build and Release** workflow:
 
-2.  **Tag and Push:**
-    ```bash
-    git tag v1.0.4
-    git push origin v1.0.4
-    ```
+```bash
+gh pr create --base release --head main --title "Release 1.2.3"
+```
 
-### Option B: Retry a Failed Build (Fixing Errors)
+The workflow:
 
-If a build failed for version `v1.0.2` and you want to retry **without** changing the version number to `1.0.3`:
+1.  **Tag and create draft release:** reads the version, **fails if tag `v<version>` already
+    exists** (you forgot step 1), otherwise tags the merge commit and creates a draft release
+    with generated notes.
+2.  **Build on windows / ubuntu / macos:** builds the backend, frontend, and a bundled JRE,
+    and uploads the installers to the draft release.
+3.  **Publish release:** runs only when all three builds succeed, and makes the release public
+    and marks it as latest. If any build fails, the release stays a draft.
 
-1.  **Delete the tag locally:**
-    ```bash
-    git tag -d v1.0.2
-    ```
-
-2.  **Delete the tag remotely (GitHub):**
-    ```bash
-    git push --delete origin v1.0.2
-    ```
-
-3.  **Push your fixes:**
-    Make your code changes, commit them, and push to your branch.
-    ```bash
-    git add .
-    git commit -m "Fix build configuration"
-    git push origin development
-    ```
-
-4.  **Re-create and push the tag:**
-    ```bash
-    git tag v1.0.2
-    git push origin v1.0.2
-    ```
+No tags are pushed by hand; the workflow creates them. Pushing a `v*` tag yourself does not
+trigger a build.
 
 ---
 
-## 3. Monitor the Build
+## 4. Monitor the build
 
-1.  Go to your GitHub Repository.
-2.  Click the **Actions** tab.
-3.  Click on the **Build and Release** workflow.
-4.  Watch the jobs (`Build on windows-latest`, `ubuntu-latest`, `macos-latest`).
+```bash
+gh run watch
+```
 
-## 4. Download Artifacts
+Or on GitHub: **Actions** tab, **Build and Release** workflow.
 
-Once all jobs are green:
-1.  Go to the **Releases** tab on GitHub.
-2.  You will see the new release.
-3.  Download the files under **Assets**:
-    *   `.exe` (Windows)
-    *   `.AppImage` (Linux)
-    *   `.dmg` (macOS)
+## 5. Download artifacts
+
+Once the run is green, the release is public under **Releases** with these assets:
+
+*   `.exe` (Windows, portable)
+*   `.AppImage` (Linux)
+*   `.dmg` (macOS)
+
+Edit the generated release notes there if you want a hand-written summary.
+
+---
+
+## Retrying a failed release
+
+A failed build leaves a draft release and a pushed tag behind. Either:
+
+*   **Ship it as the next patch version (simplest):** fix the problem on `development`, bump the
+    version again (e.g. `1.2.3` to `1.2.4`), and go through steps 2 and 3. Delete the abandoned
+    draft from the Releases page.
+*   **Retry the same version:** delete the draft release and its tag, then push the fix through
+    steps 2 and 3:
+
+    ```bash
+    gh release delete v1.2.3 --cleanup-tag --yes
+    git tag -d v1.2.3   # if you fetched it locally
+    ```
+
+If the failure was a transient GitHub outage (e.g. `503` on upload), check
+[githubstatus.com](https://www.githubstatus.com) and re-run the failed jobs from the Actions
+tab instead; the tag and draft are reused.

@@ -22,11 +22,16 @@ package com.nilsson.backend.model;
  * @param customModel
  *         User-defined override for the model name.
  */
-public record ImageDTO(String path, int rating, String model, String userNotes, String customPrompt, String customNegativePrompt, String customModel) {
+public record ImageDTO(String path, int rating, String model, String userNotes, String customPrompt, String customNegativePrompt, String customModel, long modified) {
     /**
      * Minimal constructor for backward compatibility and basic image listings.
      */
     public ImageDTO(String path, int rating, String model) {
-        this(path, rating, model, null, null, null, null);
+        this(path, rating, model, 0);
+    }
+
+    /** A listing entry that also carries the file's modified time (epoch milliseconds). */
+    public ImageDTO(String path, int rating, String model, long modified) {
+        this(path, rating, model, null, null, null, null, modified);
     }
 }

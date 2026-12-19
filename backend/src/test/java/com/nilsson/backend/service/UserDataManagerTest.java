@@ -1,5 +1,8 @@
 package com.nilsson.backend.service;
 
+import static org.mockito.Mockito.never;
+import java.util.Map;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.AppSettings;
 import com.nilsson.backend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -223,5 +226,32 @@ class UserDataManagerTest {
         userDataManager.addImagesToCollection("MyColl", List.of(path1));
 
         verify(collectionService).addImagesToCollection(eq("MyColl"), argThat(list -> list.contains(101)));
+    }
+
+    @Test
+    @DisplayName("recordFileStats writes only when the stored time or size differs")
+    void recordFileStats_WritesOnlyChanges(@TempDir Path tempDir) throws IOException {
+        File file = Files.createFile(tempDir.resolve("a.png")).toFile();
+        when(pathService.getNormalizedAbsolutePath(file)).thenReturn("a.png");
+        when(imageRepo.getFileStats("a.png")).thenReturn(
+                new ImageRepository.FileStats(null, null),
+                new ImageRepository.FileStats(file.lastModified(), 0L));
+
+        userDataManager.recordFileStats(file);
+        userDataManager.recordFileStats(file);
+
+        verify(imageRepo, times(1)).updateFileStats("a.png", file.lastModified(), 0L);
+    }
+
+    @Test
+    @DisplayName("Only the first page of a collection rebuilds it")
+    void findFilesWithFilters_RebuildsCollectionOnFirstPageOnly() {
+        Map<String, String> filters = Map.of("Collection", "Smart");
+
+        userDataManager.findFilesWithFilters(null, filters, ImageSort.NEWEST, 100, 100).join();
+        verify(collectionService, never()).refreshSmartCollection("Smart");
+
+        userDataManager.findFilesWithFilters(null, filters, ImageSort.NEWEST, 0, 100).join();
+        verify(collectionService).refreshSmartCollection("Smart");
     }
 }

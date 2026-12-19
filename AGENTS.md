@@ -1,6 +1,6 @@
 # Agent Instructions
 
-**Contents:** [Project](#project) · [Utilities](#key-utilities-do-not-re-implement) · [Architecture facts](#key-architecture-facts) · [Workflow](#workflow) · [Engineering rules](#engineering-rules) · [Testing](#testing) · [Git](#git) · [Writing](#writing) · [Security](#security) · [Spring Boot](#spring-boot) · [Databases](#databases--persistence) · [Frontend core](#frontend-core-html--css--javascript) · [Vue](#vue-3x) · [Architecture](#architecture-modular-monolith)
+**Contents:** [Project](#project) · [Utilities](#key-utilities-do-not-re-implement) · [Architecture facts](#key-architecture-facts) · [Workflow](#workflow) · [Engineering rules](#engineering-rules) · [Testing](#testing) · [Git](#git) · [Branches & releases](#branches--releases) · [Writing](#writing) · [Security](#security) · [Spring Boot](#spring-boot) · [Databases](#databases--persistence) · [Frontend core](#frontend-core-html--css--javascript) · [Vue](#vue-3x) · [Architecture](#architecture-modular-monolith)
 
 ## Project
 
@@ -8,18 +8,23 @@
 - **Purpose:** High-performance local-first desktop asset manager for AI image generation ecosystem with SQLite FTS5 search, Smart Collections, and live hot-folder monitoring.
 - **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 31 (Desktop Shell)
 - **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run dist`
-- **Test:** Backend: `cd backend && ./mvnw test`
+- **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
+  (CI runs both, see `.github/workflows/ci.yml`)
 - **Run locally:** Backend: `cd backend && ./mvnw spring-boot:run` | Frontend: `cd frontend && npm run dev` | Electron: `cd electron && npm start`
 - **Status:** `HANDOVER.md` (current state, next steps, decisions in force).
 
 ## Key utilities (do not re-implement)
 
 - **`ImageController.requireReadableFile()`**: guard for any endpoint that streams a file.
+- **`ImageSort`** (`model/ImageSort.java`): the only source of `ORDER BY` for image
+  listings; each value matches an index from the `V3` or `V4` migration.
 - **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
 - **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
 - **`APP_DATA_DIR`** (`logback-spring.xml`): base for any log path inside the data directory.
 - **`frontend/src/components/ds/*`** (`LButton`, `LInput`, `LSwitch`, `LDialog`, ...): Latent
   Design System primitives; prefer them over raw PrimeVue.
+- **`UserDataManager.recordFileStats(file)`**: stores a file's modified time and size.
+  Call it wherever a file is registered or seen changed, or date and size sorts go stale.
 - **`store.refreshNav()`** (`stores/browser.js`): refreshes the sidebar folder/collection tree.
 
 ## Key architecture facts
@@ -57,17 +62,21 @@
 - **Pinia has no compile-time check** on action names (no TypeScript). After renaming an
   action, grep `views/` and `components/` for the old name; a `catch` that only logs hides
   the typo.
+- **`store.listVersion`** (`stores/browser.js`): every reload of the image list increments
+  it. Capture it before an `await` and drop the response if it changed.
+- **Toolbar dropdown focus:** PrimeVue refocuses a `Dropdown` when it closes, and the
+  gallery ignores keys from a `combobox`. Wire `@hide="releaseFocus"` on new ones.
+- **Locale:** `FileSize` metadata is formatted in the machine's locale (decimal comma
+  possible). Compare or sort on `images.file_size`, not the text.
 - **`electron/splash.html`** carries its own copy of the brand mark and gets the version
   injected from `main.js`; update both when branding changes.
 - **PrimeVue/Vue:** `v-tooltip` on a non-editable `Dropdown` throws (wrap it);
   `backdrop-filter` breaks `position: fixed` descendants (use `<Teleport to="body">`);
   virtualized cards are recycled (reset per-item state on a key `watch`); PrimeFlex utilities
   lose specificity to the theme (verify computed style).
-- **Releases:** a tag push (`v*`) builds via `.github/workflows/build.yml` and
-  `electron-builder` publishes a *draft* release; finish with
-  `gh release edit vX.Y.Z --draft=false`. Do not add a second upload step to the workflow
-  while `GH_TOKEN` is set on the build step (422 `already_exists`). Moving an existing tag
-  means deleting it locally and on `origin` first.
+- **Release uploads:** `electron-builder` uploads the release assets itself (its `publish`
+  config is active whenever `GH_TOKEN` is set). Do not add a second upload step to
+  `build.yml` (422 `already_exists`). Release flow: see Branches & releases.
 
 ## Workflow
 
@@ -134,6 +143,33 @@
   comments. Commits carry the human author's identity only.
 - Never commit secrets, credentials, or generated artifacts.
 - Never force-push or rewrite history on shared branches.
+
+## Branches & releases
+
+| Branch | Role | Changes only by |
+|---|---|---|
+| `development` | Default branch; all day-to-day work | Direct push |
+| `main` | Reviewed, release-ready code | PR from `development` |
+| `release` | Every push publishes a public GitHub release | PR from `main` |
+
+- Commit and push to `development` only. To promote work, open a PR from
+  `development` into `main`.
+- `main` and `release` are protected (PR required, no force-push or deletion). The
+  repository owner can bypass the PR rule; an agent never does, even when its
+  credentials would allow it.
+- Never open or merge a PR into `release` unless the user explicitly asks for a
+  release in this conversation: the merge publishes a public release.
+- Never create or push `v*` tags by hand; the release workflow creates them.
+- Releasing (full steps in `Packaging.md`):
+  1. On `development`, bump the version in `electron/package.json` (the source of
+     truth), `frontend/package.json`, and `backend/pom.xml`; rebuild the frontend
+     (`cd frontend && npm run build`) so the committed bundle matches; commit.
+  2. PR `development` into `main`, then PR `main` into `release`.
+  3. The push to `release` runs `.github/workflows/build.yml`: **test** (`ci.yml`) runs
+     first, so a failure tags nothing; **prepare** fails if tag `v<version>` already
+     exists, otherwise tags the commit and creates a draft;
+     **build** runs on Windows, Linux, macOS; **publish** makes the release public
+     only if all three builds passed, so a failed build leaves a draft.
 
 ## Writing
 

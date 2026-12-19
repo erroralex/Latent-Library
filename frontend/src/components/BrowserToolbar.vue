@@ -39,9 +39,25 @@ import {onUnmounted} from 'vue';
 const store = useBrowserStore();
 const confirm = useConfirm();
 
+const sortOptions = [
+  {value: 'NEWEST', label: 'Newest'},
+  {value: 'OLDEST', label: 'Oldest'},
+  {value: 'NAME_ASC', label: 'Name A-Z'},
+  {value: 'NAME_DESC', label: 'Name Z-A'},
+  {value: 'LARGEST', label: 'Largest'},
+  {value: 'SMALLEST', label: 'Smallest'}
+];
+
 const onSearch = (event) => {
   store.search(store.searchQuery, true);
   event.target.blur();
+};
+
+// PrimeVue puts focus back on a dropdown when it closes, which would keep the gallery's
+// keyboard shortcuts off. Release it after mouse use; keyboard users keep their focus.
+let usedPointer = false;
+const releaseFocus = () => {
+  if (usedPointer) document.activeElement?.blur();
 };
 
 const toggleSidebar = () => {
@@ -173,13 +189,14 @@ onUnmounted(() => {
               </div>
             </div>
 
-            <div class="flex gap-2 align-items-center">
+            <div class="flex gap-2 align-items-center flex-wrap justify-content-center"
+                 @pointerdown.capture="usedPointer = true" @keydown.capture="usedPointer = false">
 
               <!-- Tooltips sit on the wrapper, not the Dropdown: PrimeVue's Tooltip resolves a
                    .p-inputwrapper element to its inner <input>, and a non-editable, non-filter
                    Dropdown renders a <span> label instead, so the directive would target null. -->
               <div class="flex align-items-center" v-tooltip.bottom="'Filter by Model'">
-                <Dropdown :options="store.availableModels" v-model="store.selectedModel"
+                <Dropdown @hide="releaseFocus" :options="store.availableModels" v-model="store.selectedModel"
                           placeholder="Model" class="p-button-sm"
                           :showClear="isFilterActive(store.selectedModel)"
                           @change="store.setFilter('model', $event.value)"
@@ -192,7 +209,7 @@ onUnmounted(() => {
               </div>
 
               <div class="flex align-items-center" v-tooltip.bottom="'Filter by Sampler'">
-                <Dropdown :options="store.availableSamplers" v-model="store.selectedSampler"
+                <Dropdown @hide="releaseFocus" :options="store.availableSamplers" v-model="store.selectedSampler"
                           placeholder="Sampler" class="p-button-sm"
                           :showClear="isFilterActive(store.selectedSampler)"
                           @change="store.setFilter('sampler', $event.value)"
@@ -205,7 +222,7 @@ onUnmounted(() => {
               </div>
 
               <div class="flex align-items-center" v-tooltip.bottom="'Filter by LoRA'">
-                <Dropdown :options="store.availableLoras" v-model="store.selectedLora"
+                <Dropdown @hide="releaseFocus" :options="store.availableLoras" v-model="store.selectedLora"
                           placeholder="LoRA" class="p-button-sm"
                           :showClear="isFilterActive(store.selectedLora)"
                           @change="store.setFilter('lora', $event.value)"
@@ -218,7 +235,7 @@ onUnmounted(() => {
               </div>
 
               <div class="flex align-items-center" v-tooltip.bottom="'Filter by Rating'">
-                <Dropdown v-model="store.selectedRating"
+                <Dropdown @hide="releaseFocus" v-model="store.selectedRating"
                           :options="['Any Star Count', '1', '2', '3', '4', '5']"
                           placeholder="Stars" class="p-button-sm"
                           :showClear="isFilterActive(store.selectedRating)"
@@ -250,6 +267,13 @@ onUnmounted(() => {
                     </span>
                   </template>
                 </Dropdown>
+              </div>
+
+              <div class="flex align-items-center flex-shrink-0" v-tooltip.bottom="'Sort order'">
+                <Dropdown @hide="releaseFocus" :model-value="store.sortOrder" :options="sortOptions"
+                          option-label="label" option-value="value" class="p-button-sm"
+                          aria-label="Sort order"
+                          @change="store.setSort($event.value)"/>
               </div>
             </div>
           </div>
@@ -343,26 +367,6 @@ onUnmounted(() => {
 
 .text-primary {
     color: var(--color-accent-primary, #4FD8D0) !important;
-}
-
-:deep(.p-dropdown) {
-    background: var(--color-surface-1, #14151B) !important;
-    border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
-    color: var(--color-text-primary, #F2F3F7) !important;
-    border-radius: var(--radius-sm, 6px) !important;
-    max-width: 220px;
-    min-width: 110px;
-}
-
-:deep(.p-dropdown .p-dropdown-label) {
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    color: var(--color-text-primary, #F2F3F7) !important;
-    flex: 1 1 0% !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    display: block !important;
 }
 
 @keyframes pulse {

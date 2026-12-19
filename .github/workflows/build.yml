@@ -1,16 +1,64 @@
 name: Build and Release
 
+# A push to the `release` branch (normally a merged PR from `main`) cuts a release of
+# the version in electron/package.json. Bump that version before merging, or the
+# prepare job fails because the tag already exists.
 on:
   push:
-    tags:
-      - 'v*' # Trigger only when a tag starting with 'v' is pushed (e.g., v1.0.2)
+    branches:
+      - release
 
 permissions:
   contents: write
 
+# Never run two releases at once; a second push waits for the first to finish.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  # Nothing is tagged or built unless the tests pass.
+  test:
+    name: Test
+    uses: ./.github/workflows/ci.yml
+
+  prepare:
+    name: Tag and create draft release
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(node -p "require('./electron/package.json').version")
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$version"
+
+      - name: Fail if the version was already released
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::Tag $tag already exists. Bump the version in electron/package.json (and frontend/package.json) before merging into release."
+            exit 1
+          fi
+
+      - name: Create tag and draft release
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+          gh release create "$tag" --draft --verify-tag --title "$tag" --generate-notes
+
   build:
     name: Build on ${{ matrix.os }}
+    needs: prepare
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -81,3 +129,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run dist
+
+  # Runs only if every OS build succeeded; otherwise the release stays a draft.
+  publish:
+    name: Publish release
+    needs: [ prepare, build ]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Publish draft release
+        run: gh release edit "${{ needs.prepare.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --draft=false --latest

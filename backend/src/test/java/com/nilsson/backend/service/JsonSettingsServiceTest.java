@@ -1,5 +1,6 @@
 package com.nilsson.backend.service;
 
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.AppSettings;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -70,5 +71,17 @@ class JsonSettingsServiceTest {
         assertNotNull(settings, "Should return default settings even if file is corrupt");
         // Verify it's a fresh object (e.g., empty excluded paths)
         assertTrue(settings.getExcludedPaths().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Settings without a sort field should load as NEWEST and keep other values")
+    void testMissingSortDefaultsToNewest(@TempDir Path tempDir) throws IOException {
+        Files.createDirectories(tempDir.resolve("data"));
+        Files.writeString(tempDir.resolve("data/settings.json"), "{ \"theme\": \"dark\" }");
+
+        AppSettings settings = new JsonSettingsService(tempDir.toString()).get();
+
+        assertEquals("dark", settings.getTheme());
+        assertEquals(ImageSort.NEWEST, settings.getSort());
     }
 }

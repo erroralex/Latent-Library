@@ -1,5 +1,6 @@
 package com.nilsson.backend.repository;
 
+import com.nilsson.backend.model.ImageSort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SearchRepositoryTest {
 
+    private DataSource dataSource;
     private SearchRepository searchRepository;
     private ImageRepository imageRepository;
     private ImageMetadataRepository metadataRepository;
@@ -43,11 +45,14 @@ class SearchRepositoryTest {
     @BeforeEach
     void setUp() throws Exception {
         Path tempDb = Files.createTempFile("test-search", ".db");
-        DataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDb.toAbsolutePath());
+        dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDb.toAbsolutePath());
 
         try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
-            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS images (id INTEGER PRIMARY KEY AUTOINCREMENT, file_path TEXT UNIQUE, file_hash TEXT, is_starred BOOLEAN DEFAULT 0, rating INTEGER DEFAULT 0, last_scanned INTEGER, is_missing BOOLEAN DEFAULT 0)");
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS images (id INTEGER PRIMARY KEY AUTOINCREMENT, file_path TEXT UNIQUE, file_hash TEXT, is_starred BOOLEAN DEFAULT 0, rating INTEGER DEFAULT 0, last_scanned INTEGER, is_missing BOOLEAN DEFAULT 0, file_modified INTEGER, file_size INTEGER, file_name TEXT GENERATED ALWAYS AS (substr(file_path, length(rtrim(file_path, replace(file_path, '/', ''))) + 1)) VIRTUAL)");
             stmt.executeUpdate("CREATE TABLE IF NOT EXISTS image_metadata (image_id INTEGER, key TEXT, value TEXT, FOREIGN KEY(image_id) REFERENCES images(id))");
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS collections (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL)");
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS collection_images (collection_id INTEGER, image_id INTEGER, PRIMARY KEY (collection_id, image_id))");
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS collection_exclusions (collection_id INTEGER, image_id INTEGER, PRIMARY KEY (collection_id, image_id))");
             stmt.executeUpdate("CREATE VIRTUAL TABLE IF NOT EXISTS metadata_fts USING fts5(image_id UNINDEXED, global_text)");
         }
 
@@ -94,7 +99,7 @@ class SearchRepositoryTest {
     @Test
     @DisplayName("Search should find images by partial prompt text")
     void search_ShouldFilterByPromptText() {
-        List<String> results = searchRepository.findPaths("space cat", null, null, 0, 10);
+        List<String> results = searchRepository.findPaths("space cat", null, null, ImageSort.NEWEST, 0, 10);
 
         assertEquals(1, results.size());
         assertEquals("/img/cat_space.png", results.getFirst());
@@ -105,11 +110,11 @@ class SearchRepositoryTest {
     void search_ShouldHandleSpecialCharacters() {
         // FTS5 can be sensitive to quotes and dashes. We need to ensure our repository
         // sanitizes or handles these correctly.
-        List<String> results = searchRepository.findPaths("\"galaxy background\"", null, null, 0, 10);
+        List<String> results = searchRepository.findPaths("\"galaxy background\"", null, null, ImageSort.NEWEST, 0, 10);
         assertEquals(1, results.size());
 
         // Test with dashes and other symbols
-        List<String> results2 = searchRepository.findPaths("Flux-V1", null, null, 0, 10);
+        List<String> results2 = searchRepository.findPaths("Flux-V1", null, null, ImageSort.NEWEST, 0, 10);
         assertEquals(1, results2.size());
     }
 
@@ -118,7 +123,7 @@ class SearchRepositoryTest {
     void search_ShouldFilterByModel() {
         Map<String, List<String>> filters = Map.of("Model", List.of("SDXL"));
 
-        List<String> results = searchRepository.findPaths(null, filters, null, 0, 10);
+        List<String> results = searchRepository.findPaths(null, filters, null, ImageSort.NEWEST, 0, 10);
 
         assertEquals(1, results.size());
         assertEquals("/img/dog_forest.png", results.getFirst());
@@ -129,8 +134,21 @@ class SearchRepositoryTest {
     void search_ShouldCombineFilters() {
         Map<String, List<String>> filters = Map.of("Model", List.of("Flux V1"));
 
-        List<String> results = searchRepository.findPaths("forest", filters, null, 0, 10);
+        List<String> results = searchRepository.findPaths("forest", filters, null, ImageSort.NEWEST, 0, 10);
 
         assertTrue(results.isEmpty(), "Should return empty if Model and Prompt do not match same image");
+    }
+
+    @Test
+    @DisplayName("Search within a collection should hide its excluded images")
+    void search_ShouldHideExcludedImagesInCollection() throws Exception {
+        try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate("INSERT INTO collections(id, name) VALUES (1, 'Mine'), (2, 'Other')");
+            stmt.executeUpdate("INSERT INTO collection_images(collection_id, image_id) SELECT c.id, i.id FROM collections c, images i");
+            stmt.executeUpdate("INSERT INTO collection_exclusions(collection_id, image_id) SELECT 1, id FROM images WHERE file_path = '/img/cat_space.png'");
+        }
+
+        assertEquals(List.of("/img/dog_forest.png"), searchRepository.findPaths(null, null, "Mine", ImageSort.NEWEST, 0, 10));
+        assertEquals(2, searchRepository.findPaths(null, null, "Other", ImageSort.NEWEST, 0, 10).size());
     }
 }
