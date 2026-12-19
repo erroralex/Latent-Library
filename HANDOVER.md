@@ -92,6 +92,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-19: `development` is the default branch and takes all pushes; `main` is
+  updated only by PR from `development`, because `main` is what releases are tagged
+  from and should only receive reviewed changes.
 - 2026-12-19: Handover file stays `HANDOVER.md` (the kit's template says `Handover.md`),
   because the name is already in use here and in commit history. `AGENTS.md` refers to it
   by this name.

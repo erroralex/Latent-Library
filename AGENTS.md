@@ -121,6 +121,9 @@
 
 ## Git
 
+- Branches: `development` is the default branch; commit and push there. Changes
+  reach `main` only through a pull request from `development`. Release tags are
+  cut from `main`.
 - Small commits, one logical change each. Imperative subject line ≤ 72 chars;
   body explains *why* when it isn't obvious.
 - Before committing: update `HANDOVER.md` at the project root to the new state.
