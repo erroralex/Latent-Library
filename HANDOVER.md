@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.2.2 on `main`. Tests pass locally: backend 188, frontend 10._
+_Last updated: 2026-12-19. Version 1.3.0 on `development`, 1.2.2 released. Tests pass locally: backend 188, frontend 10._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -52,8 +52,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
   work removed the 2,000 limit on smart collections and fixed two bugs: blacklisted images
   reappearing, and "Keep Largest Filesize" trashing the larger duplicate on comma-decimal
   locales. Sorting is confirmed working in the desktop app.
-- **Released:** 1.2.2. `main` is behind `development`; `release` has not been updated
-  since the branch flow was set up.
+- **Released:** 1.2.2. Version bumped to 1.3.0, with a PR from `development` into `main`.
+  `release` has not been updated since the branch flow was set up.
 - **CI** (`.github/workflows/ci.yml`) passed its first run on `development`. The release
   gate that calls it has not run yet.
 - README screenshots predate the sort dropdown.
@@ -65,10 +65,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Next release:** bump the version first (see `Packaging.md`), then PR `development`
-   into `main` and `main` into `release`. With `v1.2.2` already tagged, merging before a
-   bump fails at prepare (intended guard). This is also the first end-to-end test of the
-   release workflow. Say in the notes that downgrading resets settings.
+1. **Release 1.3.0:** merge the PR into `main`, then PR `main` into `release` (publishes
+   publicly). This is also the first end-to-end test of the release workflow. Say in the
+   release notes that downgrading resets settings.
 2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
 3. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
