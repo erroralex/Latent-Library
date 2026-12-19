@@ -29,7 +29,6 @@ import InputText from 'primevue/inputtext';
 import Slider from 'primevue/slider';
 import Chip from 'primevue/chip';
 import LSlider from '@/components/ds/LSlider.vue';
-import LSelect from '@/components/ds/LSelect.vue';
 import { ZoomIn, Tags, Network, Zap, LayoutGrid, Image, Folder, Search, X, Loader2, CheckCircle2, Info, Star } from 'lucide-vue-next';
 
 import InputSwitch from 'primevue/inputswitch';
@@ -260,11 +259,12 @@ onUnmounted(() => {
                 </Dropdown>
               </div>
 
-              <label class="flex align-items-center flex-shrink-0" v-tooltip.bottom="'Sort order'">
-                <span class="p-hidden-accessible">Sort order</span>
-                <LSelect :model-value="store.sortOrder" :options="sortOptions" size="sm"
-                         @update:model-value="store.setSort"/>
-              </label>
+              <div class="flex align-items-center flex-shrink-0" v-tooltip.bottom="'Sort order'">
+                <Dropdown :model-value="store.sortOrder" :options="sortOptions"
+                          option-label="label" option-value="value" class="p-button-sm"
+                          aria-label="Sort order"
+                          @change="store.setSort($event.value)"/>
+              </div>
             </div>
           </div>
       </div>
