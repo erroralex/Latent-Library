@@ -224,4 +224,17 @@ class UserDataManagerTest {
 
         verify(collectionService).addImagesToCollection(eq("MyColl"), argThat(list -> list.contains(101)));
     }
+
+    @Test
+    @DisplayName("recordFileModified writes only when the stored time differs")
+    void recordFileModified_WritesOnlyChanges(@TempDir Path tempDir) throws IOException {
+        File file = Files.createFile(tempDir.resolve("a.png")).toFile();
+        when(pathService.getNormalizedAbsolutePath(file)).thenReturn("a.png");
+        when(imageRepo.getFileModified("a.png")).thenReturn(null, file.lastModified());
+
+        userDataManager.recordFileModified(file);
+        userDataManager.recordFileModified(file);
+
+        verify(imageRepo, times(1)).updateFileModified("a.png", file.lastModified());
+    }
 }

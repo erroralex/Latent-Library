@@ -350,16 +350,29 @@ public class UserDataManager {
                 if (!oldFile.exists()) {
                     log.info("Detected file move: {} -> {}", oldPath, path);
                     imageRepo.updatePath(oldPath, path);
+                    recordFileModified(file);
                     return imageRepo.getIdByPath(path);
                 } else {
                     log.debug("Detected file copy: {} and {} share hash {}", oldPath, path, hash);
                 }
             }
 
-            return imageRepo.getOrCreateId(path, hash);
+            int newId = imageRepo.getOrCreateId(path, hash);
+            recordFileModified(file);
+            return newId;
         } catch (Exception e) {
             log.error("Failed to reconcile or register file: {}", file.getAbsolutePath(), e);
             throw new ApplicationException("System failed to register image in database.", e);
+        }
+    }
+
+    /** Stores the file's modified time if it differs from the stored one. */
+    public void recordFileModified(File file) {
+        long modified = file.lastModified();
+        if (modified <= 0) return;
+        String path = pathService.getNormalizedAbsolutePath(file);
+        if (!Long.valueOf(modified).equals(imageRepo.getFileModified(path))) {
+            imageRepo.updateFileModified(path, modified);
         }
     }
 
@@ -407,6 +420,7 @@ public class UserDataManager {
 
     public void cacheMetadata(File file, Map<String, String> meta, long dHash) {
         int id = getOrCreateImageIdInternal(file);
+        recordFileModified(file);
         imageMetadataService.cacheMetadata(id, meta, dHash);
     }
 

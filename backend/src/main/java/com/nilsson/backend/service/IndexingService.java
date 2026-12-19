@@ -200,6 +200,9 @@ public class IndexingService {
                     int id = imageRepo.getIdByPath(path);
                     if (id == -1 || imageRepo.isMissing(path)) {
                         newFiles.add(file);
+                    } else {
+                        // Catches edits made while the app was closed.
+                        dataManager.recordFileModified(file);
                     }
                 }
 

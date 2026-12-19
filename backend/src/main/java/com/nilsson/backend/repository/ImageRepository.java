@@ -212,6 +212,35 @@ public class ImageRepository {
         }
     }
 
+    /** An image row's id and stored path. */
+    public record ImagePath(int id, String path) {
+    }
+
+    public Long getFileModified(String path) {
+        return jdbcClient.sql("SELECT file_modified FROM images WHERE file_path = ?")
+                .param(path)
+                .query(Long.class)
+                .optional()
+                .orElse(null);
+    }
+
+    @Transactional
+    public void updateFileModified(String path, long fileModified) {
+        jdbcClient.sql("UPDATE images SET file_modified = ? WHERE file_path = ?")
+                .param(fileModified)
+                .param(path)
+                .update();
+    }
+
+    /** Pages by id (primary key), so rows that stay unfilled are not returned twice. */
+    public List<ImagePath> findWithoutFileModified(int afterId, int limit) {
+        return jdbcClient.sql("SELECT id, file_path FROM images WHERE id > ? AND file_modified IS NULL ORDER BY id LIMIT ?")
+                .param(afterId)
+                .param(limit)
+                .query((rs, rowNum) -> new ImagePath(rs.getInt("id"), rs.getString("file_path")))
+                .list();
+    }
+
     public int getRating(String path) {
         if (path == null || path.isBlank()) {
             return 0;

@@ -227,4 +227,17 @@ class IndexingServiceTest {
 
         verify(dataManager, atMost(20)).cacheMetadata(any(), any(), anyLong());
     }
+
+    @Test
+    void indexFolder_ShouldRefreshModifiedTimeOfIndexedFiles(@TempDir Path tempDir) throws IOException {
+        File imageFile = tempDir.resolve("known.jpg").toFile();
+        assertTrue(imageFile.createNewFile());
+        when(pathService.getNormalizedAbsolutePath(any(File.class))).thenReturn("known.jpg");
+        when(dataManager.getExcludedPaths()).thenReturn(java.util.List.of());
+        when(imageRepo.getIdByPath("known.jpg")).thenReturn(1);
+
+        indexingService.indexFolder(tempDir.toFile());
+
+        org.mockito.Mockito.verify(dataManager, org.mockito.Mockito.timeout(5000)).recordFileModified(imageFile);
+    }
 }
