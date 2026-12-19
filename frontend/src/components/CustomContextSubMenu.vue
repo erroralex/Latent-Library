@@ -3,7 +3,8 @@
  * @file CustomContextSubMenu.vue
  * @description A recursive submenu component for the CustomContextMenu aligned with the Latent Design System.
  */
-import { ref } from 'vue';
+import { ref, nextTick } from 'vue';
+import { submenuPlacement } from '@/composables/menuPosition';
 import { ChevronRight } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -16,8 +17,18 @@ const props = defineProps({
 const emit = defineEmits(['execute', 'close']);
 const activeSubmenu = ref(null);
 
-const onMouseEnter = (index) => {
+const placement = ref({toLeft: false, up: 0});
+
+const onMouseEnter = async (index, event) => {
+  const item = event.currentTarget;
+  placement.value = {toLeft: false, up: 0};
   activeSubmenu.value = index;
+  await nextTick();
+  const submenu = item.querySelector('.submenu-wrapper');
+  if (submenu) {
+    placement.value = submenuPlacement(submenu.getBoundingClientRect(),
+        {width: window.innerWidth, height: window.innerHeight});
+  }
 };
 
 const onMouseLeave = () => {
@@ -44,7 +55,7 @@ const execute = (item) => {
         class="menu-item"
         :class="{ 'disabled': item.disabled, 'has-submenu': item.items }"
         @click.stop="execute(item)"
-        @mouseenter="onMouseEnter(index)"
+        @mouseenter="onMouseEnter(index, $event)"
         @mouseleave="onMouseLeave"
       >
         <div class="menu-item-content">
@@ -54,7 +65,8 @@ const execute = (item) => {
           <ChevronRight v-if="item.items" :size="12" class="submenu-arrow" />
         </div>
 
-        <div v-if="item.items && activeSubmenu === index" class="submenu-wrapper">
+        <div v-if="item.items && activeSubmenu === index" class="submenu-wrapper"
+             :class="{ 'to-left': placement.toLeft }" :style="{ marginTop: -placement.up + 'px' }">
           <div class="custom-context-menu submenu">
             <CustomContextSubMenu :model="item.items" @execute="emit('execute')" />
           </div>
@@ -142,6 +154,19 @@ const execute = (item) => {
   padding-left: 4px;
   z-index: 1000;
   color: var(--color-text-primary, #F2F3F7);
+}
+
+/* The menu class is fixed to the screen; a submenu has to give its wrapper a size. */
+.submenu-wrapper > .submenu {
+  position: static;
+  white-space: nowrap;
+}
+
+.submenu-wrapper.to-left {
+  left: auto;
+  right: 100%;
+  padding-left: 0;
+  padding-right: 4px;
 }
 
 </style>

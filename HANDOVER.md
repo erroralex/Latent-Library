@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 193, frontend 12._
+_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 193, frontend 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -82,6 +82,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 4. Open problems
 
+- **Right-click menus stay on screen** (not released): near the bottom or right edge they were
+  clipped. Checked in the running app.
+- **The single view no longer stays blurry after leaving the grid** (not released): the full image
+  was marked ready only when the selection changed. Checked in the running app.
 - **The filter dropdowns now reload after a scan** (not released): they stayed at "All" after a
   folder was first indexed. The reload waits for four idle status polls (2 s), because indexing
   is marked as started only after the folder is listed. Checked in the running app. In the same

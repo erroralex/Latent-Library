@@ -61,6 +61,7 @@ const resetZoom = () => {
   isDragging.value = false;
 };
 
+// Immediate: the grid hands over to this viewer with an image already selected.
 watch(mainImageUrl, (newUrl) => {
   resetZoom();
   isHighResReady.value = false;
@@ -83,7 +84,7 @@ watch(mainImageUrl, (newUrl) => {
     }
   };
   img.src = newUrl;
-});
+}, {immediate: true});
 
 /**
  * Handles mouse wheel events to perform cursor-relative zooming.

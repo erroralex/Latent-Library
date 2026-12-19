@@ -9,11 +9,12 @@
  *
  * Key functionalities:
  * - Programmatic Control: Exposed `show` and `hide` methods allow precise control over menu visibility and positioning.
- * - Dynamic Positioning: Automatically positions itself based on the mouse event coordinates.
+ * - Dynamic Positioning: Opens at the mouse pointer, or before it where it would leave the screen.
  * - Auto-closing: Implements global listeners to close the menu on clicks, scrolls, or subsequent context menu actions.
  * - Flexible Schema: Supports labels, icons, separators, and conditional visibility for menu items.
  */
-import {ref, onBeforeUnmount} from 'vue';
+import {ref, nextTick, onBeforeUnmount} from 'vue';
+import {menuPosition} from '@/composables/menuPosition';
 import CustomContextSubMenu from './CustomContextSubMenu.vue';
 
 const props = defineProps({
@@ -28,7 +29,7 @@ const x = ref(0);
 const y = ref(0);
 const menuRef = ref(null);
 
-const show = (event) => {
+const show = async (event) => {
   if (!event) {
     console.error("CustomContextMenu: No event passed to show()");
     return;
@@ -40,6 +41,16 @@ const show = (event) => {
   x.value = event.clientX;
   y.value = event.clientY;
   visible.value = true;
+
+  // Its size is known only once it is rendered, which is still before it is painted.
+  const pointer = {x: event.clientX, y: event.clientY};
+  await nextTick();
+  const menu = menuRef.value;
+  if (!menu) return;
+  const at = menuPosition(pointer, {width: menu.offsetWidth, height: menu.offsetHeight},
+      {width: window.innerWidth, height: window.innerHeight});
+  x.value = at.x;
+  y.value = at.y;
 
   setTimeout(() => {
     window.addEventListener('click', closeMenu);
