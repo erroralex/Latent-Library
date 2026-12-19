@@ -18,6 +18,7 @@ We welcome contributions! Please follow these guidelines.
 3.  **Frontend:**
     *   Navigate to `frontend/`.
     *   Run `npm install`.
+    *   Run tests with `npm test`.
     *   Run `npm run dev`.
 
 4.  **Electron:**

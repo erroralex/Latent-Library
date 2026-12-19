@@ -240,4 +240,39 @@ class IndexingServiceTest {
 
         org.mockito.Mockito.verify(dataManager, org.mockito.Mockito.timeout(5000)).recordFileStats(imageFile);
     }
+
+    @Test
+    void watcher_ShouldRegisterNewImagesAndRemoveDeletedOnes(@TempDir Path tempDir) throws Exception {
+        org.mockito.Mockito.lenient().when(pathService.getNormalizedAbsolutePath(any(File.class)))
+                .thenAnswer(inv -> inv.<File>getArgument(0).getName());
+        CountDownLatch created = new CountDownLatch(1);
+        CountDownLatch deleted = new CountDownLatch(1);
+        List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        IndexingService service = watcherService();
+        service.startWatching(tempDir.toFile(), event -> {
+            seen.add(event.file().getName());
+            (event.type() == IndexingService.ChangeType.CREATED ? created : deleted).countDown();
+        });
+        try {
+            Path notes = tempDir.resolve("notes.txt");
+            Path image = tempDir.resolve("new.png");
+            // Registration happens on the watcher thread, so write again until it is noticed.
+            for (int attempt = 0; attempt < 30 && created.getCount() > 0; attempt++) {
+                Files.write(notes, new byte[]{1});
+                Files.write(image, new byte[]{1, 2, 3, 4});
+                created.await(300, TimeUnit.MILLISECONDS);
+            }
+            assertTrue(created.await(1, TimeUnit.SECONDS), "No create event");
+            org.mockito.Mockito.verify(dataManager, org.mockito.Mockito.atLeastOnce())
+                    .cacheMetadata(org.mockito.ArgumentMatchers.eq(image.toFile()), any(), anyLong());
+
+            Files.delete(image);
+            assertTrue(deleted.await(10, TimeUnit.SECONDS), "No delete event");
+            org.mockito.Mockito.verify(imageRepo, org.mockito.Mockito.atLeastOnce()).deleteByPath("new.png");
+            org.junit.jupiter.api.Assertions.assertFalse(seen.contains("notes.txt"), "Non-images must be ignored");
+        } finally {
+            service.stopWatching();
+        }
+    }
 }

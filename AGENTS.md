@@ -8,7 +8,8 @@
 - **Purpose:** High-performance local-first desktop asset manager for AI image generation ecosystem with SQLite FTS5 search, Smart Collections, and live hot-folder monitoring.
 - **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 31 (Desktop Shell)
 - **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run dist`
-- **Test:** Backend: `cd backend && ./mvnw test`
+- **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
+  (CI runs both, see `.github/workflows/ci.yml`)
 - **Run locally:** Backend: `cd backend && ./mvnw spring-boot:run` | Frontend: `cd frontend && npm run dev` | Electron: `cd electron && npm start`
 - **Status:** `HANDOVER.md` (current state, next steps, decisions in force).
 
@@ -158,6 +159,7 @@
   2. PR `development` into `main`, then PR `main` into `release`.
   3. The push to `release` runs `.github/workflows/build.yml`: **prepare** fails if tag
      `v<version>` already exists, otherwise tags the commit and creates a draft;
+     the tests (`ci.yml`) run first and nothing is tagged if they fail;
      **build** runs on Windows, Linux, macOS; **publish** makes the release public
      only if all three builds passed, so a failed build leaves a draft.
 

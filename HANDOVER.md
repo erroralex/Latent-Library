@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.2.2 on `main`. Backend: 179 tests pass._
+_Last updated: 2026-12-19. Version 1.2.2 on `main`. Tests pass locally: backend 188, frontend 10._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -67,6 +67,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
   Documented in `AGENTS.md` (Branches & releases), `Packaging.md`, `CONTRIBUTING.md`.
   Merged to `main` in PR #90; `release` itself has not been updated yet.
 
+- CI added (`.github/workflows/ci.yml`): backend tests, frontend tests and build, on pushes
+  to `development` and `main`, PRs into `main` and `release`, and before every release.
+  It has not run on GitHub yet, and the backend tests have never run on Linux.
+
 ---
 
 ## 3. Next steps (in order)
@@ -74,8 +78,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 1. **Next release** (includes sorting, issue #89): bump the version first (see `Packaging.md`), then PR `main` into
    `release`. With `v1.2.2` already tagged, merging before a bump fails at prepare
    (intended guard). This first run is also the first end-to-end test of the workflow.
-2. **Add Vitest + Vue Test Utils** to `frontend/` (and a `test` script) before any large
-   component refactor. Waits on nothing.
+2. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
+   set up, but only `stores/browser.js` is covered.
 3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
    and fold it into `npm run lint`.
 4. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
@@ -94,8 +98,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
   before the router has the query. In-app navigation works. Not checked against 1.2.2.
 - **Downgrading loses settings:** 1.2.2 cannot parse the new `sort` field in
   `settings.json` and falls back to defaults. Found by reading the code.
-- **No frontend test tooling at all.** Every UI change is verified by eye against a
-  rebuilt jar. Binding constraint on any component refactor.
+- **No component tests.** UI changes are still verified by eye against a rebuilt jar.
+- **Several repository tests create their own tables**, which can drift from the Flyway
+  migrations. Move them onto the real migrations when touching them.
 - **Design-system adherence is not enforced.** Raw hex and magic-px violations keep
   reappearing.
 - **`primevue-overrides.css`:** 385 lines, 212 `!important`. The slider-handle `#FFFFFF`
@@ -110,6 +115,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-19: CI is one reusable workflow that `build.yml` calls before tagging, so a
+  failing test cannot leave a tag or draft release behind.
 - 2026-12-19: Sorting by size uses its own numeric `images.file_size`. The `FileSize`
   metadata value (used by Duplicate Detective) is rounded display text, unfit to sort on.
 - 2026-12-19: Sort "date" means file modified time, and one sort choice applies to every
