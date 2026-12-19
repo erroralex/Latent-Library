@@ -229,16 +229,18 @@ class UserDataManagerTest {
     }
 
     @Test
-    @DisplayName("recordFileModified writes only when the stored time differs")
-    void recordFileModified_WritesOnlyChanges(@TempDir Path tempDir) throws IOException {
+    @DisplayName("recordFileStats writes only when the stored time or size differs")
+    void recordFileStats_WritesOnlyChanges(@TempDir Path tempDir) throws IOException {
         File file = Files.createFile(tempDir.resolve("a.png")).toFile();
         when(pathService.getNormalizedAbsolutePath(file)).thenReturn("a.png");
-        when(imageRepo.getFileModified("a.png")).thenReturn(null, file.lastModified());
+        when(imageRepo.getFileStats("a.png")).thenReturn(
+                new ImageRepository.FileStats(null, null),
+                new ImageRepository.FileStats(file.lastModified(), 0L));
 
-        userDataManager.recordFileModified(file);
-        userDataManager.recordFileModified(file);
+        userDataManager.recordFileStats(file);
+        userDataManager.recordFileStats(file);
 
-        verify(imageRepo, times(1)).updateFileModified("a.png", file.lastModified());
+        verify(imageRepo, times(1)).updateFileStats("a.png", file.lastModified(), 0L);
     }
 
     @Test

@@ -218,25 +218,33 @@ public class ImageRepository {
     public record ImagePath(int id, String path) {
     }
 
-    public Long getFileModified(String path) {
-        return jdbcClient.sql("SELECT file_modified FROM images WHERE file_path = ?")
+    /** A file's modified time (epoch milliseconds) and size in bytes; null until recorded. */
+    public record FileStats(Long modified, Long size) {
+    }
+
+    public FileStats getFileStats(String path) {
+        return jdbcClient.sql("SELECT file_modified, file_size FROM images WHERE file_path = ?")
                 .param(path)
-                .query(Long.class)
+                .query((rs, rowNum) -> new FileStats(
+                        rs.getObject("file_modified") == null ? null : rs.getLong("file_modified"),
+                        rs.getObject("file_size") == null ? null : rs.getLong("file_size")))
                 .optional()
-                .orElse(null);
+                .orElse(new FileStats(null, null));
     }
 
     @Transactional
-    public void updateFileModified(String path, long fileModified) {
-        jdbcClient.sql("UPDATE images SET file_modified = ? WHERE file_path = ?")
-                .param(fileModified)
+    public void updateFileStats(String path, long modified, long size) {
+        jdbcClient.sql("UPDATE images SET file_modified = ?, file_size = ? WHERE file_path = ?")
+                .param(modified)
+                .param(size)
                 .param(path)
                 .update();
     }
 
     /** Pages by id (primary key), so rows that stay unfilled are not returned twice. */
-    public List<ImagePath> findWithoutFileModified(int afterId, int limit) {
-        return jdbcClient.sql("SELECT id, file_path FROM images WHERE id > ? AND file_modified IS NULL ORDER BY id LIMIT ?")
+    public List<ImagePath> findWithoutFileStats(int afterId, int limit) {
+        return jdbcClient.sql("SELECT id, file_path FROM images WHERE id > ? "
+                        + "AND (file_modified IS NULL OR file_size IS NULL) ORDER BY id LIMIT ?")
                 .param(afterId)
                 .param(limit)
                 .query((rs, rowNum) -> new ImagePath(rs.getInt("id"), rs.getString("file_path")))

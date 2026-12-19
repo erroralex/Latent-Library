@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.2.2 on `main`. Backend: 177 tests pass._
+_Last updated: 2026-12-19. Version 1.2.2 on `main`. Backend: 178 tests pass._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -47,8 +47,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 2. Where we are
 
-- On `development`, unreleased and not pushed: gallery and collection sorting by date or
-  name (issue #89), with the V3 migration and startup date backfill. Same work removed the
+- On `development`, unreleased and not pushed: gallery and collection sorting by date,
+  name (issue #89) or file size, with the V3 and V4 migrations and a startup backfill. Same work removed the
   2,000 limit on smart collections and fixed blacklisted images reappearing in them.
   Checked in a headless browser on a copy of the library; not yet tried in the Electron app.
 - Released 1.2.2. Recent work: SonarQube Tier 1 cleanups (merged nested ifs, explicit
@@ -113,6 +113,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-19: Sorting by size uses its own numeric `images.file_size`. The `FileSize`
+  metadata value (used by Duplicate Detective) is rounded display text, unfit to sort on.
 - 2026-12-19: Sort "date" means file modified time, and one sort choice applies to every
   view, so an edited file moves to the top under Newest.
 - 2026-12-19: Releases are cut by merging `main` into `release`; the workflow tags,

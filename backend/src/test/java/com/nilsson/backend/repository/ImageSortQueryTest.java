@@ -44,6 +44,19 @@ class ImageSortQueryTest {
                 .update();
     }
 
+    @Test
+    @DisplayName("largest and smallest, with an unknown size counted as smallest")
+    void sizeOrders() {
+        add("/lib/a.png", 1, 1);
+        add("/lib/b.png", 2, 2);
+        add("/lib/c.png", 3, 3); // size not known yet
+        jdbc.sql("UPDATE images SET file_size = 10 WHERE file_path = '/lib/a.png'").update();
+        jdbc.sql("UPDATE images SET file_size = 2000 WHERE file_path = '/lib/b.png'").update();
+
+        assertOrder(ImageSort.LARGEST, "/lib/b.png", "/lib/a.png", "/lib/c.png");
+        assertOrder(ImageSort.SMALLEST, "/lib/c.png", "/lib/a.png", "/lib/b.png");
+    }
+
     private void assertOrder(ImageSort sort, String... expected) {
         List<String> paths = List.of(expected);
         assertEquals(paths, images.findPathsByFolder("/lib", true, PageRequest.of(0, 10), sort).getContent());
@@ -52,7 +65,7 @@ class ImageSortQueryTest {
     }
 
     @Test
-    @DisplayName("all four orders, with mixed-case names and the last_scanned fallback")
+    @DisplayName("date and name orders, with mixed-case names and the last_scanned fallback")
     void orders() {
         add("/lib/z/apple.png", 300, 1);
         add("/lib/a/Banana.png", 100, 900);

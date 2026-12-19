@@ -353,7 +353,7 @@ public class UserDataManager {
                 if (!oldFile.exists()) {
                     log.info("Detected file move: {} -> {}", oldPath, path);
                     imageRepo.updatePath(oldPath, path);
-                    recordFileModified(file);
+                    recordFileStats(file);
                     return imageRepo.getIdByPath(path);
                 } else {
                     log.debug("Detected file copy: {} and {} share hash {}", oldPath, path, hash);
@@ -361,7 +361,7 @@ public class UserDataManager {
             }
 
             int newId = imageRepo.getOrCreateId(path, hash);
-            recordFileModified(file);
+            recordFileStats(file);
             return newId;
         } catch (Exception e) {
             log.error("Failed to reconcile or register file: {}", file.getAbsolutePath(), e);
@@ -369,13 +369,14 @@ public class UserDataManager {
         }
     }
 
-    /** Stores the file's modified time if it differs from the stored one. */
-    public void recordFileModified(File file) {
+    /** Stores the file's modified time and size if they differ from the stored ones. */
+    public void recordFileStats(File file) {
         long modified = file.lastModified();
         if (modified <= 0) return;
         String path = pathService.getNormalizedAbsolutePath(file);
-        if (!Long.valueOf(modified).equals(imageRepo.getFileModified(path))) {
-            imageRepo.updateFileModified(path, modified);
+        ImageRepository.FileStats stats = new ImageRepository.FileStats(modified, file.length());
+        if (!stats.equals(imageRepo.getFileStats(path))) {
+            imageRepo.updateFileStats(path, stats.modified(), stats.size());
         }
     }
 
@@ -423,7 +424,7 @@ public class UserDataManager {
 
     public void cacheMetadata(File file, Map<String, String> meta, long dHash) {
         int id = getOrCreateImageIdInternal(file);
-        recordFileModified(file);
+        recordFileStats(file);
         imageMetadataService.cacheMetadata(id, meta, dHash);
     }
 

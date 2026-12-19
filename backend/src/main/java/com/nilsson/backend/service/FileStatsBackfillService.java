@@ -1,5 +1,6 @@
 package com.nilsson.backend.service;
 
+import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.repository.ImageRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,16 +9,17 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
 import java.util.List;
 
 /**
- * Fills the file modified time of images indexed before it was stored. Never deletes rows:
+ * Fills the modified time and size of images indexed before they were stored. Never deletes rows:
  * a file that cannot be read (for example on a disconnected drive) is retried at the next start.
  */
 @Service
-public class FileModifiedBackfillService {
+public class FileStatsBackfillService {
 
-    private static final Logger log = LoggerFactory.getLogger(FileModifiedBackfillService.class);
+    private static final Logger log = LoggerFactory.getLogger(FileStatsBackfillService.class);
     private static final int BATCH_SIZE = 500;
 
     private final ImageRepository imageRepository;
@@ -25,11 +27,11 @@ public class FileModifiedBackfillService {
     private final int batchSize;
 
     @Autowired
-    public FileModifiedBackfillService(ImageRepository imageRepository, PathService pathService) {
+    public FileStatsBackfillService(ImageRepository imageRepository, PathService pathService) {
         this(imageRepository, pathService, BATCH_SIZE);
     }
 
-    FileModifiedBackfillService(ImageRepository imageRepository, PathService pathService, int batchSize) {
+    FileStatsBackfillService(ImageRepository imageRepository, PathService pathService, int batchSize) {
         this.imageRepository = imageRepository;
         this.pathService = pathService;
         this.batchSize = batchSize;
@@ -37,11 +39,11 @@ public class FileModifiedBackfillService {
 
     @EventListener(ApplicationReadyEvent.class)
     public void onStartup() {
-        Thread.ofVirtual().name("file-modified-backfill").start(() -> {
+        Thread.ofVirtual().name("file-stats-backfill").start(() -> {
             try {
                 backfill();
             } catch (Exception e) {
-                log.warn("Backfill of file modified times stopped, will retry at next start", e);
+                log.warn("Backfill of file dates and sizes stopped, will retry at next start", e);
             }
         });
     }
@@ -52,12 +54,10 @@ public class FileModifiedBackfillService {
         int lastId = 0;
         List<ImageRepository.ImagePath> batch;
 
-        while (!(batch = imageRepository.findWithoutFileModified(lastId, batchSize)).isEmpty()) {
+        while (!(batch = imageRepository.findWithoutFileStats(lastId, batchSize)).isEmpty()) {
             for (ImageRepository.ImagePath image : batch) {
                 lastId = image.id();
-                long modified = readModified(image.path());
-                if (modified > 0) {
-                    imageRepository.updateFileModified(image.path(), modified);
+                if (fill(image.path())) {
                     filled++;
                 } else {
                     skipped++;
@@ -66,16 +66,20 @@ public class FileModifiedBackfillService {
         }
 
         if (filled > 0 || skipped > 0) {
-            log.info("Backfill of file modified times finished. Filled: {}, unreadable: {}", filled, skipped);
+            log.info("Backfill of file dates and sizes finished. Filled: {}, unreadable: {}", filled, skipped);
         }
     }
 
-    private long readModified(String path) {
+    private boolean fill(String path) {
         try {
-            return pathService.resolve(path).lastModified();
-        } catch (Exception e) {
-            log.warn("Could not read modified time of {}: {}", path, e.getMessage());
-            return 0;
+            File file = pathService.resolve(path);
+            long modified = file.lastModified();
+            if (modified <= 0) return false;
+            imageRepository.updateFileStats(path, modified, file.length());
+            return true;
+        } catch (ValidationException e) {
+            log.warn("Could not read file stats of {}: {}", path, e.getMessage());
+            return false;
         }
     }
 }

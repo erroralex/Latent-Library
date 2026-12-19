@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class SortColumnsMigrationTest {
 
     @Test
-    @DisplayName("V3 keeps existing rows, leaves file_modified empty and derives file_name")
+    @DisplayName("Upgrading keeps existing rows, leaves the new date and size empty and derives file_name")
     void upgradeFromV2(@TempDir Path tempDir) {
         DataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("v2.db"));
         Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").target("2").load().migrate();
@@ -33,6 +33,8 @@ class SortColumnsMigrationTest {
         assertEquals("My Cat.png", nameOf(jdbc, "C:/a b/sub/My Cat.png"));
         assertEquals("bare.png", nameOf(jdbc, "bare.png"));
         assertNull(jdbc.sql("SELECT MAX(file_modified) FROM images").query(Long.class).optional().orElse(null));
+
+        assertNull(jdbc.sql("SELECT MAX(file_size) FROM images").query(Long.class).optional().orElse(null));
 
         jdbc.sql("UPDATE images SET file_path = 'C:/other/Renamed.png' WHERE file_path = 'bare.png'").update();
         assertEquals("Renamed.png", nameOf(jdbc, "C:/other/Renamed.png"));

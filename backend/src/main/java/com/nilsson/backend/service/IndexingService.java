@@ -202,7 +202,7 @@ public class IndexingService {
                         newFiles.add(file);
                     } else {
                         // Catches edits made while the app was closed.
-                        dataManager.recordFileModified(file);
+                        dataManager.recordFileStats(file);
                     }
                 }
 

@@ -229,7 +229,7 @@ class IndexingServiceTest {
     }
 
     @Test
-    void indexFolder_ShouldRefreshModifiedTimeOfIndexedFiles(@TempDir Path tempDir) throws IOException {
+    void indexFolder_ShouldRefreshStatsOfIndexedFiles(@TempDir Path tempDir) throws IOException {
         File imageFile = tempDir.resolve("known.jpg").toFile();
         assertTrue(imageFile.createNewFile());
         when(pathService.getNormalizedAbsolutePath(any(File.class))).thenReturn("known.jpg");
@@ -238,6 +238,6 @@ class IndexingServiceTest {
 
         indexingService.indexFolder(tempDir.toFile());
 
-        org.mockito.Mockito.verify(dataManager, org.mockito.Mockito.timeout(5000)).recordFileModified(imageFile);
+        org.mockito.Mockito.verify(dataManager, org.mockito.Mockito.timeout(5000)).recordFileStats(imageFile);
     }
 }

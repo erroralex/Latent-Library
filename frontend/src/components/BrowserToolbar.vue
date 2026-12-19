@@ -43,7 +43,9 @@ const sortOptions = [
   {value: 'NEWEST', label: 'Newest'},
   {value: 'OLDEST', label: 'Oldest'},
   {value: 'NAME_ASC', label: 'Name A-Z'},
-  {value: 'NAME_DESC', label: 'Name Z-A'}
+  {value: 'NAME_DESC', label: 'Name Z-A'},
+  {value: 'LARGEST', label: 'Largest'},
+  {value: 'SMALLEST', label: 'Smallest'}
 ];
 
 const onSearch = (event) => {

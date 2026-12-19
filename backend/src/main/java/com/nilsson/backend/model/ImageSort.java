@@ -8,7 +8,9 @@ public enum ImageSort {
     NEWEST("COALESCE(file_modified, last_scanned, 0) DESC, file_path ASC"),
     OLDEST("COALESCE(file_modified, last_scanned, 0) ASC, file_path DESC"),
     NAME_ASC("file_name COLLATE NOCASE ASC, file_path ASC"),
-    NAME_DESC("file_name COLLATE NOCASE DESC, file_path DESC");
+    NAME_DESC("file_name COLLATE NOCASE DESC, file_path DESC"),
+    LARGEST("file_size DESC, file_path ASC"),
+    SMALLEST("file_size ASC, file_path DESC");
 
     private final String orderBy;
 
