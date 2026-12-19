@@ -231,9 +231,10 @@ public class UserDataManager {
                     }
                 }
 
-                if (collectionName != null && !collectionName.isBlank()) {
+                // Later pages reuse the first page's membership, so paging does not shift.
+                if (offset == 0 && collectionName != null && !collectionName.isBlank()) {
                     try {
-                        collectionService.getFilePathsFromCollection(collectionName);
+                        collectionService.refreshSmartCollection(collectionName);
                     } catch (Exception e) {
                         log.warn("Failed to populate collection {}: {}", collectionName, e.getMessage());
                     }

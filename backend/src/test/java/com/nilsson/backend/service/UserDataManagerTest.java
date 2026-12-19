@@ -1,5 +1,8 @@
 package com.nilsson.backend.service;
 
+import static org.mockito.Mockito.never;
+import java.util.Map;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.AppSettings;
 import com.nilsson.backend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -236,5 +239,17 @@ class UserDataManagerTest {
         userDataManager.recordFileModified(file);
 
         verify(imageRepo, times(1)).updateFileModified("a.png", file.lastModified());
+    }
+
+    @Test
+    @DisplayName("Only the first page of a collection rebuilds it")
+    void findFilesWithFilters_RebuildsCollectionOnFirstPageOnly() {
+        Map<String, String> filters = Map.of("Collection", "Smart");
+
+        userDataManager.findFilesWithFilters(null, filters, ImageSort.NEWEST, 100, 100).join();
+        verify(collectionService, never()).refreshSmartCollection("Smart");
+
+        userDataManager.findFilesWithFilters(null, filters, ImageSort.NEWEST, 0, 100).join();
+        verify(collectionService).refreshSmartCollection("Smart");
     }
 }

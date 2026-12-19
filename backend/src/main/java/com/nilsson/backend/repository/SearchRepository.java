@@ -62,6 +62,17 @@ public class SearchRepository {
         return search(query, filters, collectionName, collectionName, sort, offset, limit);
     }
 
+    /** Ids of every matching image, unpaged, for filling a smart collection. */
+    public List<Integer> findIds(String query, Map<String, List<String>> filters) {
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT i.id FROM images i ");
+        appendCriteria(sql, params, query, filters, null, null);
+        return jdbcClient.sql(sql.toString())
+                .params(params)
+                .query(Integer.class)
+                .list();
+    }
+
     private List<String> search(String query, Map<String, List<String>> filters, String collectionName,
                                 String excludedFrom, ImageSort sort, int offset, int limit) {
         if (offset < 0) throw new ValidationException("Offset cannot be negative.");

@@ -5,7 +5,6 @@ import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.CreateCollectionRequest;
 import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.repository.CollectionRepository;
-import com.nilsson.backend.repository.ImageRepository;
 import com.nilsson.backend.repository.SearchRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,12 +37,10 @@ import java.util.Optional;
 public class CollectionService {
 
     private final CollectionRepository collectionRepository;
-    private final ImageRepository imageRepository;
     private final SearchRepository searchRepository;
 
-    public CollectionService(CollectionRepository collectionRepository, ImageRepository imageRepository, SearchRepository searchRepository) {
+    public CollectionService(CollectionRepository collectionRepository, SearchRepository searchRepository) {
         this.collectionRepository = collectionRepository;
-        this.imageRepository = imageRepository;
         this.searchRepository = searchRepository;
     }
 
@@ -110,14 +107,7 @@ public class CollectionService {
                 query = String.join(" ", f.prompt());
             }
 
-            List<String> matchingPaths = searchRepository.findPaths(query, searchFilters, null, ImageSort.NEWEST, 0, 2000);
-
-            for (String path : matchingPaths) {
-                int id = imageRepository.getIdByPath(path);
-                if (id > 0) {
-                    collectionRepository.addSmartImage(request.name(), id);
-                }
-            }
+            collectionRepository.addSmartImages(request.name(), searchRepository.findIds(query, searchFilters));
         }
     }
 
@@ -213,6 +203,13 @@ public class CollectionService {
 
     @Transactional
     public List<String> getFilePathsFromCollection(String collectionName) {
+        refreshSmartCollection(collectionName);
+        return collectionRepository.getFilePaths(collectionName);
+    }
+
+    /** Rebuilds a smart collection from its filters. Manual collections are left as they are. */
+    @Transactional
+    public void refreshSmartCollection(String collectionName) {
         if (collectionName == null || collectionName.isBlank()) {
             throw new ValidationException("Collection name is required.");
         }
@@ -226,6 +223,5 @@ public class CollectionService {
             collectionRepository.removeAllImages(collectionName);
             populateSmartCollection(details.get());
         }
-        return collectionRepository.getFilePaths(collectionName);
     }
 }
