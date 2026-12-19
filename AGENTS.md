@@ -1,5 +1,7 @@
 # Agent Instructions
 
+**Contents:** [Project](#project) · [Utilities](#key-utilities-do-not-re-implement) · [Architecture facts](#key-architecture-facts) · [Workflow](#workflow) · [Engineering rules](#engineering-rules) · [Testing](#testing) · [Git](#git) · [Writing](#writing) · [Security](#security) · [Spring Boot](#spring-boot) · [Databases](#databases--persistence) · [Frontend core](#frontend-core-html--css--javascript) · [Vue](#vue-3x) · [Architecture](#architecture-modular-monolith)
+
 ## Project
 
 - **Name:** Latent Library
@@ -8,20 +10,87 @@
 - **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run dist`
 - **Test:** Backend: `cd backend && ./mvnw test`
 - **Run locally:** Backend: `cd backend && ./mvnw spring-boot:run` | Frontend: `cd frontend && npm run dev` | Electron: `cd electron && npm start`
+- **Status:** `HANDOVER.md` (current state, next steps, decisions in force).
+
+## Key utilities (do not re-implement)
+
+- **`ImageController.requireReadableFile()`**: guard for any endpoint that streams a file.
+- **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
+- **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
+- **`APP_DATA_DIR`** (`logback-spring.xml`): base for any log path inside the data directory.
+- **`frontend/src/components/ds/*`** (`LButton`, `LInput`, `LSwitch`, `LDialog`, ...): Latent
+  Design System primitives; prefer them over raw PrimeVue.
+- **`store.refreshNav()`** (`stores/browser.js`): refreshes the sidebar folder/collection tree.
+
+## Key architecture facts
+
+- **Stale JAR:** `backend/target/backend.jar` bundles the frontend as of the last
+  `mvn package`. After `npm run build`, run `cd backend && ./mvnw clean package -DskipTests`
+  or Electron serves the old UI. `backend/src/main/resources/static/` is the built frontend
+  and is committed.
+- **Backend port and auth:** random port per launch plus a handshake token (`data/port.txt`,
+  `port:token`). To debug in a plain browser, run with
+  `--spring.profiles.active=test --server.port=8099` (skips the handshake interceptor).
+- **Never trust `File.exists()`:** it is a stat, not proof the file opens. Never commit a
+  response before you know the body can be produced.
+- **Indexing is fire-and-forget:** `IndexingService.indexFolder()` returns before data is
+  written, so `/library/scan` can return an empty page on a first visit. Any UI action that
+  reads right after triggering indexing needs a follow-up fetch.
+- **`InterruptedException`:** restore the interrupt flag and break; `ClosedWatchServiceException`
+  is the stop signal. `startWatching`/`stopWatching` stay `synchronized` (two overlapping scans
+  fire per navigation).
+- **Multiple constructors on a Spring bean:** annotate the DI constructor with `@Autowired`,
+  or Spring picks the no-arg one and leaves dependencies null.
+- **Lint-driven refactors of parsing code** need behavioral verification (diff the logic and
+  add a test for the changed branch); a rule ID is not proof a change was mechanical.
+- **Unobservable failures** (thumbnail generation, etc.) log at `WARN` with the file, never
+  `trace`.
+- **Thumbnailator `toFile()`** renames a destination whose extension does not match
+  `.outputFormat(...)`; give temp files the matching extension up front.
+- **Data paths:** never use a bare relative path or `app.getPath('exe')` for anything inside
+  the data directory (breaks every packaged build, notably AppImage).
+- **CSS tokens:** `assets/css/latent/tokens/*` are vendored from the Latent Design System. Fix
+  gaps upstream, then re-vendor; never patch the local copy. Always write
+  `var(--token, current-value)`; an undefined custom property fails silently.
+- **Lucide icons** must keep `.lucide { flex: 0 0 auto; }` in `base.css`, or flex padding
+  shrinks them.
+- **Pinia has no compile-time check** on action names (no TypeScript). After renaming an
+  action, grep `views/` and `components/` for the old name; a `catch` that only logs hides
+  the typo.
+- **`electron/splash.html`** carries its own copy of the brand mark and gets the version
+  injected from `main.js`; update both when branding changes.
+- **PrimeVue/Vue:** `v-tooltip` on a non-editable `Dropdown` throws (wrap it);
+  `backdrop-filter` breaks `position: fixed` descendants (use `<Teleport to="body">`);
+  virtualized cards are recycled (reset per-item state on a key `watch`); PrimeFlex utilities
+  lose specificity to the theme (verify computed style).
+- **Releases:** a tag push (`v*`) builds via `.github/workflows/build.yml` and
+  `electron-builder` publishes a *draft* release; finish with
+  `gh release edit vX.Y.Z --draft=false`. Do not add a second upload step to the workflow
+  while `GH_TOKEN` is set on the build step (422 `already_exists`). Moving an existing tag
+  means deleting it locally and on `origin` first.
 
 ## Workflow
 
-- Before non-trivial changes: state your plan in 2–5 bullet points, then implement.
-  If requirements are ambiguous, ask — don't guess.
+- At the start of each session, read `HANDOVER.md` at the project root if it
+  exists; it holds the current state, next steps, and decisions in force.
+- Before non-trivial changes (3+ steps), write the plan as a task list using your
+  tool's built-in todo/task list; if it has none, post a Markdown checklist in
+  chat. Keep it current: one item in progress at a time, tick items off once
+  verified, add newly discovered work as items. Skip it for one-step tasks.
+  If requirements are ambiguous, ask; don't guess.
 - Work in small, verifiable steps. One logical change at a time.
-- Write or update the test for a behavior change **before or with** the code,
-  never "later".
+- Write or update the test for a behavior change **before** the code (TDD); see
+  Testing below.
 - Before claiming anything works: run the test/build command and show the result.
-  "Should work" is not done — verified is done.
+  "Should work" is not done; verified is done.
 - When a task touches unfamiliar code, read the surrounding files first and follow
   the patterns already there.
 - Check `.agents/skills/` for an applicable skill before starting specialized work
   (framework setup, UI design, reviews); use it if its description matches the task.
+- Scratch documents (plans, code-review reports, SonarQube findings, design notes)
+  go under `docs/<type>/` (e.g. `docs/plans/`, `docs/reviews/`, `docs/sonarqube/`);
+  gitignored, never committed. Name each file `<type>-<date>-<slug>.md` with a
+  YYYY-MM-DD date (e.g. `docs/plans/plan-2026-08-24-auth-rewrite.md`).
 
 ## Engineering rules
 
@@ -42,6 +111,7 @@
 
 ## Testing
 
+- Write the test before the implementation: red, then green, then refactor.
 - Every bugfix gets a regression test that fails before the fix and passes after.
 - Test behavior through public interfaces, not implementation details.
 - Never delete, skip, or weaken a test to make a change pass. If a test seems wrong,
@@ -53,15 +123,26 @@
 
 - Small commits, one logical change each. Imperative subject line ≤ 72 chars;
   body explains *why* when it isn't obvious.
+- Before committing: update `HANDOVER.md` at the project root to the new state.
+  Rewrite "Where we are" and "Next steps", add any new decision with its reason,
+  delete finished or superseded items, refresh the date and test counts. It is
+  not a change log (history goes in commit bodies); keep it under ~150 lines.
+  If the change adds a shared utility or a non-obvious architecture fact, add it to
+  the matching section above; a new `##` section also gets a **Contents** link.
 - **No AI attribution anywhere in git:** no `Co-Authored-By` trailers naming an AI,
   no "Generated with ..." lines in commit messages, PR descriptions, or code
   comments. Commits carry the human author's identity only.
 - Never commit secrets, credentials, or generated artifacts.
 - Never force-push or rewrite history on shared branches.
 
+## Writing
+
+- No em dashes (—) in code, comments, commit messages, or prose. Use a period,
+  comma, or parentheses instead.
+
 ## Security
 
-- No secrets in code or config files — use environment variables or a secret manager.
+- No secrets in code or config files; use environment variables or a secret manager.
 - All user input is untrusted: validate at the boundary, use parameterized
   queries/bound parameters, escape output in templates.
 - Don't add dependencies for trivial tasks; when adding one, prefer well-maintained,
@@ -69,19 +150,19 @@
 
 ## Spring Boot
 
-> Skill: `.agents/skills/java-springboot/` covers these rules in depth — invoke it for
+> Skill: `.agents/skills/java-springboot/` covers these rules in depth; invoke it for
 > non-trivial Spring work.
 
 - Spring Boot **3.x**: imports are `jakarta.*`, never `javax.*`. Don't apply Boot 2
-  idioms (e.g. `WebSecurityConfigurerAdapter` is gone — use a `SecurityFilterChain` bean).
+  idioms (e.g. `WebSecurityConfigurerAdapter` is gone; use a `SecurityFilterChain` bean).
 - Package by feature (`com.app.order`, `com.app.user`), not by layer.
 - Constructor injection only, dependencies `private final`. No `@Autowired` on fields.
 - Controllers are thin: validate, delegate to a service, map to DTO. Never expose JPA
-  entities in request/response bodies — use DTOs (Java `record`s) with Bean Validation
+  entities in request/response bodies; use DTOs (Java `record`s) with Bean Validation
   annotations and `@Valid`.
 - Business logic lives in `@Service` classes; services are stateless;
   `@Transactional` on the service method that forms the unit of work (note: it only
-  applies to calls that cross a proxy boundary — self-invocation is not transactional).
+  applies to calls that cross a proxy boundary; self-invocation is not transactional).
 - One global exception handler: `@RestControllerAdvice` returning RFC 9457
   `ProblemDetail`. No try/catch-and-log-and-rethrow noise in controllers/services.
 - Configuration: `application.yml` + `@ConfigurationProperties` records; profiles for
@@ -91,26 +172,26 @@
   log secrets or full request bodies.
 - Tests: unit-test services with JUnit 5 + Mockito; slice tests `@WebMvcTest` /
   `@DataJpaTest` for the edges; Testcontainers for integration tests against the real
-  database engine — never test JPA mappings against H2 when production is
+  database engine; never test JPA mappings against H2 when production is
   Postgres/MySQL. Reserve full `@SpringBootTest` for a few end-to-end paths.
 
 ## Databases & persistence
 
 - **Schema changes only via versioned migrations** (Flyway or Liquibase). Never edit a
-  migration that has been applied anywhere — write a new one. Never let JPA
+  migration that has been applied anywhere; write a new one. Never let JPA
   `ddl-auto` manage schema beyond `validate` outside local experiments.
 - Parameterized queries / bound parameters everywhere. String-concatenated SQL is
-  forbidden — including in `@Query(nativeQuery = true)` and JDBC templates.
+  forbidden; including in `@Query(nativeQuery = true)` and JDBC templates.
 - Every foreign key gets an index; every query pattern in the code should have a
   matching index strategy. When adding a query, state which index serves it.
-- Pagination is mandatory for any list endpoint/query — no unbounded `findAll()`.
+- Pagination is mandatory for any list endpoint/query; no unbounded `findAll()`.
 - JPA specifics:
   - Associations `LAZY` by default; load eagerly per use case with `JOIN FETCH` or
     `@EntityGraph`. Watch for N+1: a loop that triggers a query per row is a bug.
   - Use DTO projections for read-heavy queries; don't hydrate entities to copy
     three fields.
   - Optimistic locking (`@Version`) on entities that are concurrently edited.
-  - `equals`/`hashCode` on entities: based on ID with care, or business key — never
+  - `equals`/`hashCode` on entities: based on ID with care, or business key; never
     on all fields.
 
 ### PostgreSQL
@@ -121,13 +202,13 @@
 ### MySQL
 - `utf8mb4` charset everywhere (plain `utf8` is broken for emoji/4-byte chars);
   InnoDB engine; mind index length limits on long varchar columns; `TIMESTAMP` vs
-  `DATETIME` semantics differ — store UTC and be explicit.
+  `DATETIME` semantics differ; store UTC and be explicit.
 
 ### SQLite
-- For local dev, embedded, and single-writer use only — not a concurrent-writes
+- For local dev, embedded, and single-writer use only; not a concurrent-writes
   production server.
 - Run with `PRAGMA foreign_keys = ON` (off by default).
-- `ALTER TABLE` is limited (no drop/modify column before 3.35) — write migrations as
+- `ALTER TABLE` is limited (no drop/modify column before 3.35); write migrations as
   create-new-table / copy / rename when needed.
 - Don't fight its dynamic typing: declare sensible column types and validate in the app.
 
@@ -152,7 +233,7 @@
   reject); no jQuery in new code.
 - Forms: validate client-side for UX, **always** revalidate server-side; disable the
   submit button while a request is in flight; show field-level errors.
-- Escape user content rendered into the DOM — `textContent` over `innerHTML`;
+- Escape user content rendered into the DOM: `textContent` over `innerHTML`;
   if HTML insertion is unavoidable, sanitize.
 - Performance basics: `defer` scripts; set width/height (or aspect-ratio) on images;
   lazy-load below-the-fold images; don't ship a framework for a static page.
@@ -161,13 +242,13 @@
 
 > Skill: `.agents/skills/vue/` (Anthony Fu, generated from the official Vue docs)
 > has detailed references for script-setup macros, reactivity, and built-in
-> components — consult it for non-trivial Vue work.
+> components; consult it for non-trivial Vue work.
 
 - Composition API with `<script setup>` in Single-File Components. No Options API in
   new code; don't mix the two styles in one component.
 - Don't apply Vue 2 idioms: no `this`, no mixins (use composables), no event bus,
   no `Vue.set` (reactivity is proxy-based now), filters are gone.
-- State: component-local with `ref`/`reactive`; shared app state in Pinia stores —
+- State: component-local with `ref`/`reactive`; shared app state in Pinia stores,
   not prop-drilled five levels, not a global reactive object.
 - Data flow: props down, `emit` up. Never mutate a prop; declare props/emits with
   types (`defineProps<...>()` / `defineEmits<...>()`).
@@ -187,7 +268,7 @@
 - One deployable, but strict internal module boundaries: each feature package
   (`order`, `user`, `billing`) is a module with an explicit API (public services,
   events, DTOs) and private internals (entities, repositories, helpers).
-- Modules talk through each other's **API only** — never import another module's
+- Modules talk through each other's **API only**; never import another module's
   entity, repository, or internal class. Cross-module reads return DTOs.
 - For side effects across modules, prefer application events
   (`ApplicationEventPublisher` / `@EventListener` or Spring Modulith) over direct
@@ -195,8 +276,8 @@
 - Keep the shared kernel (`common/`) minimal: truly generic utilities and base types
   only. If a "common" class knows about a feature, it belongs to that feature.
 - Enforce boundaries with tooling when the project grows: ArchUnit tests or Spring
-  Modulith verification — a convention nobody checks will erode.
+  Modulith verification; a convention nobody checks will erode.
 - One database is fine; keep each module's tables owned by that module. No cross-module
-  joins in application queries — go through the owning module's API.
+  joins in application queries; go through the owning module's API.
 - Don't split into microservices speculatively. A well-modularized monolith can be
   split later along these same boundaries if scale ever demands it.

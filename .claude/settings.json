@@ -12,7 +12,11 @@
       "Bash(mvnw.cmd test:*)",
       "Bash(mvnw.cmd compile:*)",
       "Bash(mvnw.cmd clean package:*)",
+      "Bash(./mvnw verify:*)",
+      "Bash(mvnw.cmd verify:*)",
       "Bash(npm test:*)",
+      "Bash(npm run test:*)",
+      "Bash(npm run lint:*)",
       "Bash(npm run build:*)",
       "Bash(npm run dev:*)",
       "Bash(npm run dist:*)"
