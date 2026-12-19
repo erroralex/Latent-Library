@@ -3,6 +3,7 @@ package com.nilsson.backend.service;
 import com.nilsson.backend.exception.ResourceNotFoundException;
 import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.CreateCollectionRequest;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.repository.CollectionRepository;
 import com.nilsson.backend.repository.ImageRepository;
 import com.nilsson.backend.repository.SearchRepository;
@@ -109,7 +110,7 @@ public class CollectionService {
                 query = String.join(" ", f.prompt());
             }
 
-            List<String> matchingPaths = searchRepository.findPaths(query, searchFilters, null, 0, 2000);
+            List<String> matchingPaths = searchRepository.findPaths(query, searchFilters, null, ImageSort.NEWEST, 0, 2000);
 
             for (String path : matchingPaths) {
                 int id = imageRepository.getIdByPath(path);

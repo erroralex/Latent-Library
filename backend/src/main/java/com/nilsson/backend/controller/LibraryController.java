@@ -2,6 +2,7 @@ package com.nilsson.backend.controller;
 
 import com.nilsson.backend.exception.ResourceNotFoundException;
 import com.nilsson.backend.model.ImageDTO;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.PagedResponse;
 import com.nilsson.backend.service.IndexingService;
 import com.nilsson.backend.service.IndexingStatusTracker;
@@ -75,7 +76,8 @@ public class LibraryController {
             @RequestParam(defaultValue = "false") boolean recursive,
             @RequestParam(defaultValue = "false") boolean skipIndex,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "100") int size) {
+            @RequestParam(defaultValue = "100") int size,
+            @RequestParam(defaultValue = "NEWEST") ImageSort sort) {
         
         File folder = pathService.resolve(path);
         if (!folder.exists() || !folder.isDirectory()) {
@@ -97,7 +99,7 @@ public class LibraryController {
         }
 
         Pageable pageable = PageRequest.of(page, size);
-        Page<ImageDTO> imagePage = userDataManager.getImagesInFolderPaginated(folder, recursive, pageable);
+        Page<ImageDTO> imagePage = userDataManager.getImagesInFolderPaginated(folder, recursive, pageable, sort);
 
         return ResponseEntity.ok(PagedResponse.from(imagePage));
     }

@@ -1,5 +1,6 @@
 package com.nilsson.backend.repository;
 
+import com.nilsson.backend.model.ImageSort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -98,7 +99,7 @@ class SearchRepositoryTest {
     @Test
     @DisplayName("Search should find images by partial prompt text")
     void search_ShouldFilterByPromptText() {
-        List<String> results = searchRepository.findPaths("space cat", null, null, 0, 10);
+        List<String> results = searchRepository.findPaths("space cat", null, null, ImageSort.NEWEST, 0, 10);
 
         assertEquals(1, results.size());
         assertEquals("/img/cat_space.png", results.getFirst());
@@ -109,11 +110,11 @@ class SearchRepositoryTest {
     void search_ShouldHandleSpecialCharacters() {
         // FTS5 can be sensitive to quotes and dashes. We need to ensure our repository
         // sanitizes or handles these correctly.
-        List<String> results = searchRepository.findPaths("\"galaxy background\"", null, null, 0, 10);
+        List<String> results = searchRepository.findPaths("\"galaxy background\"", null, null, ImageSort.NEWEST, 0, 10);
         assertEquals(1, results.size());
 
         // Test with dashes and other symbols
-        List<String> results2 = searchRepository.findPaths("Flux-V1", null, null, 0, 10);
+        List<String> results2 = searchRepository.findPaths("Flux-V1", null, null, ImageSort.NEWEST, 0, 10);
         assertEquals(1, results2.size());
     }
 
@@ -122,7 +123,7 @@ class SearchRepositoryTest {
     void search_ShouldFilterByModel() {
         Map<String, List<String>> filters = Map.of("Model", List.of("SDXL"));
 
-        List<String> results = searchRepository.findPaths(null, filters, null, 0, 10);
+        List<String> results = searchRepository.findPaths(null, filters, null, ImageSort.NEWEST, 0, 10);
 
         assertEquals(1, results.size());
         assertEquals("/img/dog_forest.png", results.getFirst());
@@ -133,7 +134,7 @@ class SearchRepositoryTest {
     void search_ShouldCombineFilters() {
         Map<String, List<String>> filters = Map.of("Model", List.of("Flux V1"));
 
-        List<String> results = searchRepository.findPaths("forest", filters, null, 0, 10);
+        List<String> results = searchRepository.findPaths("forest", filters, null, ImageSort.NEWEST, 0, 10);
 
         assertTrue(results.isEmpty(), "Should return empty if Model and Prompt do not match same image");
     }
@@ -147,7 +148,7 @@ class SearchRepositoryTest {
             stmt.executeUpdate("INSERT INTO collection_exclusions(collection_id, image_id) SELECT 1, id FROM images WHERE file_path = '/img/cat_space.png'");
         }
 
-        assertEquals(List.of("/img/dog_forest.png"), searchRepository.findPaths(null, null, "Mine", 0, 10));
-        assertEquals(2, searchRepository.findPaths(null, null, "Other", 0, 10).size());
+        assertEquals(List.of("/img/dog_forest.png"), searchRepository.findPaths(null, null, "Mine", ImageSort.NEWEST, 0, 10));
+        assertEquals(2, searchRepository.findPaths(null, null, "Other", ImageSort.NEWEST, 0, 10).size());
     }
 }

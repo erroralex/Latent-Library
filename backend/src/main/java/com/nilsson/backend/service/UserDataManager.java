@@ -7,6 +7,7 @@ import com.nilsson.backend.model.AppSettings;
 import com.nilsson.backend.model.CreateCollectionRequest;
 import com.nilsson.backend.model.ImageDTO;
 import com.nilsson.backend.model.ImageInfo;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import com.nilsson.backend.repository.ImageMetadataRepository;
 import com.nilsson.backend.repository.ImageRepository;
@@ -128,10 +129,10 @@ public class UserDataManager {
      * @param pageable  Pagination information.
      * @return A page of enriched ImageDTOs.
      */
-    public Page<ImageDTO> getImagesInFolderPaginated(File folder, boolean recursive, Pageable pageable) {
+    public Page<ImageDTO> getImagesInFolderPaginated(File folder, boolean recursive, Pageable pageable, ImageSort sort) {
         String folderPath = pathService.getNormalizedAbsolutePath(folder);
         
-        Page<String> pathsPage = imageRepo.findPathsByFolder(folderPath, recursive, pageable);
+        Page<String> pathsPage = imageRepo.findPathsByFolder(folderPath, recursive, pageable, sort);
         
         if (pathsPage.isEmpty()) {
             return Page.empty(pageable);
@@ -213,7 +214,8 @@ public class UserDataManager {
         return raw.trim();
     }
 
-    public CompletableFuture<List<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters, int offset, int limit) {
+    public CompletableFuture<List<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters,
+                                                                 ImageSort sort, int offset, int limit) {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 Map<String, List<String>> listFilters = new java.util.HashMap<>();
@@ -237,7 +239,7 @@ public class UserDataManager {
                     }
                 }
 
-                List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, offset, limit);
+                List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, sort, offset, limit);
 
                 return paths.stream()
                         .map(path -> {

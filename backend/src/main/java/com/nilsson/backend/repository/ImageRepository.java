@@ -3,6 +3,7 @@ package com.nilsson.backend.repository;
 import com.nilsson.backend.exception.ApplicationException;
 import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.ImageInfo;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,9 +88,10 @@ public class ImageRepository {
      * @param folderPath The absolute path of the root folder to search.
      * @param recursive  If true, includes images from all subdirectories.
      * @param pageable   The pagination information (page number and size).
+     * @param sort       The sort order.
      * @return A {@link Page} containing the list of file paths for the requested chunk.
      */
-    public Page<String> findPathsByFolder(String folderPath, boolean recursive, Pageable pageable) {
+    public Page<String> findPathsByFolder(String folderPath, boolean recursive, Pageable pageable, ImageSort sort) {
         String normalizedPath = folderPath.replace("\\", "/");
         String countSql;
         String querySql;
@@ -97,14 +99,14 @@ public class ImageRepository {
 
         if (recursive) {
             countSql = "SELECT COUNT(*) FROM images WHERE file_path LIKE ? || '%'";
-            querySql = "SELECT file_path FROM images WHERE file_path LIKE ? || '%' ORDER BY last_scanned DESC, file_path ASC LIMIT ? OFFSET ?";
+            querySql = "SELECT file_path FROM images WHERE file_path LIKE ? || '%' ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
             params = List.of(normalizedPath, pageable.getPageSize(), pageable.getOffset());
         } else {
             String globPattern = normalizedPath + "/*";
             String excludePattern = normalizedPath + "/*/*";
             
             countSql = "SELECT COUNT(*) FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ?";
-            querySql = "SELECT file_path FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ? ORDER BY last_scanned DESC, file_path ASC LIMIT ? OFFSET ?";
+            querySql = "SELECT file_path FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ? ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
             params = List.of(globPattern, excludePattern, pageable.getPageSize(), pageable.getOffset());
         }
 

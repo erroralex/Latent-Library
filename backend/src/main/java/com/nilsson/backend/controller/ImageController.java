@@ -4,6 +4,7 @@ import com.nilsson.backend.exception.ImageProcessingException;
 import com.nilsson.backend.exception.ResourceNotFoundException;
 import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.ImageDTO;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import com.nilsson.backend.service.PathService;
 import com.nilsson.backend.service.ThumbnailService;
@@ -82,7 +83,8 @@ public class ImageController {
             @RequestParam(required = false) String collection,
             @RequestParam(required = false) Boolean includeAiTags,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size) {
+            @RequestParam(defaultValue = "50") int size,
+            @RequestParam(defaultValue = "NEWEST") ImageSort sort) {
 
         Map<String, String> filters = new HashMap<>();
         if (StringUtils.hasText(model) && !"All".equals(model)) filters.put("Model", model);
@@ -93,7 +95,7 @@ public class ImageController {
         if (includeAiTags != null) filters.put("includeAiTags", String.valueOf(includeAiTags));
 
         int offset = page * size;
-        List<ImageDTO> results = dataManager.findFilesWithFilters(query, filters, offset, size).join();
+        List<ImageDTO> results = dataManager.findFilesWithFilters(query, filters, sort, offset, size).join();
         return ResponseEntity.ok(results);
     }
 

@@ -1,6 +1,7 @@
 package com.nilsson.backend.repository;
 
 import com.nilsson.backend.exception.ValidationException;
+import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.service.FtsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,21 +54,35 @@ public class SearchRepository {
      * {@code excludedFrom}. Smart collection previews match by filters, not by membership.
      */
     public List<String> findPreviewPaths(String query, Map<String, List<String>> filters, String excludedFrom, int limit) {
-        return search(query, filters, null, excludedFrom, 0, limit);
+        return search(query, filters, null, excludedFrom, ImageSort.NEWEST, 0, limit);
     }
 
-    public List<String> findPaths(String query, Map<String, List<String>> filters, String collectionName, int offset, int limit) {
-        return search(query, filters, collectionName, collectionName, offset, limit);
+    public List<String> findPaths(String query, Map<String, List<String>> filters, String collectionName,
+                                  ImageSort sort, int offset, int limit) {
+        return search(query, filters, collectionName, collectionName, sort, offset, limit);
     }
 
     private List<String> search(String query, Map<String, List<String>> filters, String collectionName,
-                                String excludedFrom, int offset, int limit) {
+                                String excludedFrom, ImageSort sort, int offset, int limit) {
         if (offset < 0) throw new ValidationException("Offset cannot be negative.");
         if (limit <= 0) throw new ValidationException("Limit must be greater than zero.");
 
         List<Object> params = new ArrayList<>();
-        StringBuilder sql = new StringBuilder("SELECT DISTINCT i.file_path FROM images i ");
+        StringBuilder sql = new StringBuilder("SELECT i.file_path FROM images i ");
+        appendCriteria(sql, params, query, filters, collectionName, excludedFrom);
+        sql.append(" ORDER BY ").append(sort.orderBy()).append(" LIMIT ? OFFSET ?");
+        params.add(limit);
+        params.add(offset);
 
+        return jdbcClient.sql(sql.toString())
+                .params(params)
+                .query(String.class)
+                .list();
+    }
+
+    /** Appends the joins and WHERE clause shared by all searches. */
+    private void appendCriteria(StringBuilder sql, List<Object> params, String query,
+                                Map<String, List<String>> filters, String collectionName, String excludedFrom) {
         if (collectionName != null && !collectionName.isBlank()) {
             sql.append("JOIN collection_images ci ON i.id = ci.image_id ");
             sql.append("JOIN collections c ON ci.collection_id = c.id ");
@@ -111,11 +126,12 @@ public class SearchRepository {
             }
         }
 
+        sql.append("WHERE COALESCE(i.is_missing, 0) = 0 ");
+
+        // A subquery rather than a join: FTS runs once, whichever index serves the ordering.
         if (!ftsClauses.isEmpty()) {
-            sql.append("JOIN metadata_fts fts ON i.id = fts.image_id WHERE metadata_fts MATCH ? AND COALESCE(i.is_missing, 0) = 0 ");
+            sql.append(" AND i.id IN (SELECT image_id FROM metadata_fts WHERE metadata_fts MATCH ?) ");
             params.add(String.join(" AND ", ftsClauses));
-        } else {
-            sql.append("WHERE COALESCE(i.is_missing, 0) = 0 ");
         }
 
         if (collectionName != null && !collectionName.isBlank()) {
@@ -139,14 +155,6 @@ public class SearchRepository {
             params.add(excludedFrom);
         }
 
-        sql.append(" LIMIT ? OFFSET ?");
-        params.add(limit);
-        params.add(offset);
-
-        return jdbcClient.sql(sql.toString())
-                .params(params)
-                .query(String.class)
-                .list();
     }
 
     private void handleRatingFilter(StringBuilder sql, List<Object> params, List<String> values) {

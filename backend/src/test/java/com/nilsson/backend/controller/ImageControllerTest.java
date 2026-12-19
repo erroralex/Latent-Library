@@ -67,7 +67,7 @@ class ImageControllerTest {
     @Test
     @DisplayName("GET /api/images/search should return JSON list of images")
     void searchImages_ShouldReturnJsonList() throws Exception {
-        when(dataManager.findFilesWithFilters(any(), any(), anyInt(), anyInt()))
+        when(dataManager.findFilesWithFilters(any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(CompletableFuture.completedFuture(List.of(new ImageDTO("/path.png", 0, ""))));
 
         mockMvc.perform(get("/api/images/search")
@@ -162,5 +162,12 @@ class ImageControllerTest {
                 .andExpect(status().isOk());
 
         verify(dataManager).batchDeleteFiles(anyList());
+    }
+
+    @Test
+    @DisplayName("GET /api/images/search should reject an unknown sort")
+    void searchImages_UnknownSort_ShouldReturnBadRequest() throws Exception {
+        mockMvc.perform(get("/api/images/search").param("sort", "RANDOM"))
+                .andExpect(status().isBadRequest());
     }
 }
