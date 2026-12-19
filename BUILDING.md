@@ -2,6 +2,8 @@
 
 This document describes how to build a fully self-contained Latent Library executable from source. The output mirrors the official releases — a single binary with a bundled Java runtime that requires no system-wide Java installation.
 
+Official releases are not built by hand: merging into the `release` branch builds and publishes them through GitHub Actions. See [Packaging.md](Packaging.md).
+
 ---
 
 ## Prerequisites
