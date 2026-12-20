@@ -106,7 +106,7 @@ public class ComfyUIStrategy implements MetadataStrategy {
     private static final int MAX_VISITS = 10_000;
 
     private static final Pattern LORA_TAG_PATTERN =
-            Pattern.compile("<lora:([^:>]+)(?::([^:>]+))?[^>]*>");
+            Pattern.compile("<lora:([^:>]++)(?::([^:>]++))?+[^>]*+>");
 
     @Override
     public void extract(String key, JsonNode value, JsonNode parentNode, Map<String, String> results) {
@@ -917,7 +917,8 @@ public class ComfyUIStrategy implements MetadataStrategy {
 
     private void extractLorasFromPrompt(String promptText, Map<String, String> results) {
         if (promptText == null || !promptText.contains("<lora:")) return;
-        Matcher m = LORA_TAG_PATTERN.matcher(promptText);
+        // A tag ends in '>'. Searching past the last one would rescan the tail for every unclosed tag.
+        Matcher m = LORA_TAG_PATTERN.matcher(promptText).region(0, promptText.lastIndexOf('>') + 1);
         while (m.find()) {
             String name = cleanFilename(m.group(1));
             String strVal = m.group(2);

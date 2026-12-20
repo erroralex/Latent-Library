@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 99, Electron 17._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 246, frontend 99, Electron 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -118,6 +118,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **CI** (`.github/workflows/ci.yml`, now with an Electron test job) and the release workflow have both run successfully
   end to end. Release notes are set by hand with `gh release edit`; the workflow only
   generates a default.
+- **Metadata regexes (unreleased):** long malformed parameter text or unclosed LoRA tags no
+  longer cost quadratic time. Parsed values are unchanged (compared on random input).
+- **SonarQube** (2026-12-20, whole repository): 249 open issues; the gate fails on new issues and
+  coverage (only backend coverage is collected). Report in `docs/sonarqube/` (local).
 - README screenshots predate the sort dropdown.
 - AI setup: eight skills in `.agents/skills/` (vendored ones pinned in `skills-lock.json`).
   `.claude/skills` is a gitignored junction to it; recreate it after a fresh clone
@@ -134,7 +138,6 @@ Token files and the four vendored skills should be re-vendored as a suite.
    they run but do not block a merge.
 3. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
    `Dialog`, `Card`, `Button` need DS work (`LDialog` has no focus trap or scroll lock) first.
-4. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
@@ -209,7 +212,8 @@ Newest first.
   `sonar auth login -s http://host.docker.internal:9000`, never `localhost` (the MCP
   server runs in its own container). Docker must be up at session start; check with
   `sonar run mcp --debug`. It is wired in globally, not in this repo. The
-  `sonar analyze agentic` fallback does not work on Community Edition.
+  `sonar analyze agentic` fallback does not work on Community Edition. A full scan uses the
+  `sonarsource/sonar-scanner-cli` image with `sonar-project.properties` (build steps in it).
 - Frontend build output (`backend/src/main/resources/static/`) is committed, because
   Spring serves it from the jar.
 - Lint-driven fixes get the same behavioral verification as manual changes, because the

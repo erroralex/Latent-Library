@@ -80,13 +80,17 @@ public class CommonStrategy implements MetadataStrategy {
             String cleanRemaining = remaining.replaceAll("Civitai resources:\\s*\\[.*?\\]", "")
                                             .replaceAll("Civitai metadata:\\s*\\{.*?\\}", "");
 
-            Pattern paramPattern = Pattern.compile("([^:,]+):\\s*([^,]+)(?:,|$)");
-            Matcher matcher = paramPattern.matcher(cleanRemaining);
+            // At most one "key: value" pair between commas. Not a regex: one that searches for the key
+            // backtracks quadratically on long text without a colon.
+            for (String pair : cleanRemaining.split(",")) {
+                int start = 0;
+                while (start < pair.length() && pair.charAt(start) == ':') start++;
+                int colon = pair.indexOf(':', start);
+                boolean hasKeyAndValue = colon > start && colon < pair.length() - 1;
+                if (!hasKeyAndValue) continue;
 
-            while (matcher.find()) {
-                String key = matcher.group(1).trim();
-                String lowerKey = key.toLowerCase();
-                String value = matcher.group(2).trim();
+                String lowerKey = pair.substring(start, colon).trim().toLowerCase();
+                String value = pair.substring(colon + 1).trim();
 
                 switch (lowerKey) {
                     case "steps" -> results.put("Steps", value);
