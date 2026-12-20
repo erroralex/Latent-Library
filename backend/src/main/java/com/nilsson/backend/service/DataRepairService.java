@@ -38,6 +38,10 @@ public class DataRepairService {
     }
 
     public void repair() {
+        // Earlier versions stored a tag again each time it was added.
+        jdbcClient.sql("DELETE FROM image_tags WHERE rowid NOT IN "
+                + "(SELECT MIN(rowid) FROM image_tags GROUP BY image_id, tag)").update();
+
         // Rows written without the image id as rowid piled up on every re-index.
         // Migration V2 recreated the table empty.
         boolean emptied = !exists("SELECT 1 FROM metadata_fts") && exists("SELECT 1 FROM images");

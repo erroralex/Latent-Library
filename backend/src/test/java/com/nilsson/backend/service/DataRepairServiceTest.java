@@ -62,6 +62,17 @@ class DataRepairServiceTest {
     }
 
     @Test
+    @DisplayName("duplicate tags are reduced to one")
+    void removesDuplicateTags() {
+        jdbc.sql("INSERT INTO image_tags(image_id, tag) VALUES (7, 'a'), (7, 'a'), (7, 'b')").update();
+
+        repair.repair();
+
+        assertEquals(List.of("a", "b"),
+                jdbc.sql("SELECT tag FROM image_tags ORDER BY tag").query(String.class).list());
+    }
+
+    @Test
     @DisplayName("a sound search table is left alone")
     void leavesSoundRows() {
         addSearchRow(7, "untouched");
