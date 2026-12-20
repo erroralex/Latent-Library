@@ -228,11 +228,11 @@ public class IndexingService {
 
         Runnable task = () -> {
             int total = files.size();
-            for (int i = 0; i < total; i += batchSize) {
-                int end = Math.min(i + batchSize, total);
-                List<File> batch = files.subList(i, end);
+            try {
+                for (int i = 0; i < total; i += batchSize) {
+                    int end = Math.min(i + batchSize, total);
+                    List<File> batch = files.subList(i, end);
 
-                try {
                     processingPermits.acquire();
                     try {
                         BatchResult result = processBatch(batch, scanId);
@@ -242,12 +242,12 @@ public class IndexingService {
                     } finally {
                         processingPermits.release();
                     }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
                 }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                statusTracker.finishScan();
             }
-            statusTracker.finishScan();
         };
         executor.submit(task);
     }
@@ -422,8 +422,9 @@ public class IndexingService {
                 ratingMap.put(file, dataManager.getRating(file));
                 metadataMap.put(file, meta);
                 statusTracker.incrementProcessed(scanId);
-            } catch (Exception e) {
-                logger.debug("Failed to index file: {} - {}", file.getName(), e.getMessage());
+            } catch (Throwable e) {
+                // An Error from one file, such as a stack overflow, must not end the whole scan.
+                logger.warn("Failed to index file: {}", file.getAbsolutePath(), e);
             }
         }
         return new BatchResult(metadataMap, ratingMap);

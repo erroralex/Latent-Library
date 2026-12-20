@@ -90,6 +90,19 @@ class IndexingServiceTest {
     }
 
     @Test
+    void startIndexing_ShouldFinishTheScan_WhenAFileThrowsAnError(@TempDir Path tempDir) {
+        File broken = tempDir.resolve("broken.png").toFile();
+        File fine = tempDir.resolve("fine.png").toFile();
+        when(metaService.getExtractedData(broken)).thenThrow(new StackOverflowError());
+        when(metaService.getExtractedData(fine)).thenReturn(Map.of());
+
+        indexingService.startIndexing(List.of(broken, fine), 1L, null);
+
+        verify(statusTracker, timeout(5000)).finishScan();
+        verify(dataManager).cacheMetadata(eq(fine), any(), anyLong());
+    }
+
+    @Test
     void reconcileLibrary_ShouldRemoveGhostRecords(@TempDir Path tempDir) {
         File existingDir = tempDir.toFile();
         String ghostPath = new File(existingDir, "ghost.png").getAbsolutePath().replace("\\", "/");
