@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 246, frontend 99, Electron 17._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 253, frontend 99, Electron 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -120,8 +120,11 @@ Token files and the four vendored skills should be re-vendored as a suite.
   generates a default.
 - **Metadata regexes (unreleased):** long malformed parameter text or unclosed LoRA tags no
   longer cost quadratic time. Parsed values are unchanged (compared on random input).
-- **SonarQube** (2026-12-20, whole repository): 249 open issues; the gate fails on new issues and
-  coverage (only backend coverage is collected). Report in `docs/sonarqube/` (local).
+- **SonarQube fixes (unreleased):** 249 open issues down to 24, with no intended
+  change in behaviour (parser output, search SQL, API answers and computed styles compared with
+  the old build). The 24 left are false positives or deliberate (see the report in
+  `docs/sonarqube/`, local). The gate still fails: coverage (only backend is collected) and new
+  issues among those 24. `npm run visual` crashed on the current CSS and works again.
 - README screenshots predate the sort dropdown.
 - AI setup: eight skills in `.agents/skills/` (vendored ones pinned in `skills-lock.json`).
   `.claude/skills` is a gitignored junction to it; recreate it after a fresh clone
