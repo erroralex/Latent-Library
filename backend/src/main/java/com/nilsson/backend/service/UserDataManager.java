@@ -8,6 +8,7 @@ import com.nilsson.backend.model.CreateCollectionRequest;
 import com.nilsson.backend.model.ImageDTO;
 import com.nilsson.backend.model.ImageInfo;
 import com.nilsson.backend.model.ImageSort;
+import com.nilsson.backend.model.PagedResponse;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import com.nilsson.backend.repository.ImageMetadataRepository;
 import com.nilsson.backend.repository.ImageRepository;
@@ -18,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -214,7 +216,7 @@ public class UserDataManager {
         return raw.trim();
     }
 
-    public CompletableFuture<List<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters,
+    public CompletableFuture<PagedResponse<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters,
                                                                  ImageSort sort, int offset, int limit) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -242,7 +244,7 @@ public class UserDataManager {
 
                 List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, sort, offset, limit);
 
-                return paths.stream()
+                List<ImageDTO> found = paths.stream()
                         .map(path -> {
                             try {
                                 File file = pathService.resolve(path);
@@ -262,6 +264,10 @@ public class UserDataManager {
                         })
                         .filter(java.util.Objects::nonNull)
                         .toList();
+
+                // The client goes by "last": a page shortened by vanished files is not the end.
+                long total = searchRepository.countPaths(query, listFilters, collectionName);
+                return PagedResponse.from(new PageImpl<>(found, PageRequest.of(offset / limit, limit), total));
             } catch (Exception e) {
                 log.error("Async search filter operation failed", e);
                 throw new ApplicationException("Failed to execute filtered search query.", e);
@@ -319,6 +325,10 @@ public class UserDataManager {
         }
 
         try {
+            // Nothing is at the new name, so a row there belongs to a file that is gone.
+            if (imageRepo.getIdByPath(newPath) != -1) {
+                imageRepo.deleteByPath(newPath);
+            }
             imageRepo.updatePath(oldPath, newPath);
             log.debug("Database intent updated: {} -> {}", oldPath, newPath);
         } catch (Exception e) {
@@ -346,18 +356,15 @@ public class UserDataManager {
             String hash = calculateHash(file);
             List<String> existingPaths = imageRepo.findPathsByHash(hash);
 
-            if (!existingPaths.isEmpty()) {
-                String oldPath = existingPaths.get(0);
-                File oldFile = pathService.resolve(oldPath);
-
-                if (!oldFile.exists()) {
-                    log.info("Detected file move: {} -> {}", oldPath, path);
-                    imageRepo.updatePath(oldPath, path);
-                    recordFileStats(file);
-                    return imageRepo.getIdByPath(path);
-                } else {
-                    log.debug("Detected file copy: {} and {} share hash {}", oldPath, path, hash);
-                }
+            // Rows of gone files stay, so the one this file was moved from need not be the first.
+            Optional<String> gone = existingPaths.stream()
+                    .filter(existing -> !pathService.resolve(existing).exists())
+                    .findFirst();
+            if (gone.isPresent()) {
+                log.info("Detected file move: {} -> {}", gone.get(), path);
+                imageRepo.updatePath(gone.get(), path);
+                recordFileStats(file);
+                return imageRepo.getIdByPath(path);
             }
 
             int newId = imageRepo.getOrCreateId(path, hash);
@@ -372,6 +379,11 @@ public class UserDataManager {
     /** Makes sure the file has a row, following a moved file to its new path. Returns its id. */
     public int register(File file) {
         return getOrCreateImageIdInternal(file);
+    }
+
+    /** For a file that was gone: what is at its path now may be another picture. */
+    public void refreshHash(File file) {
+        imageRepo.updateHash(pathService.getNormalizedAbsolutePath(file), calculateHash(file));
     }
 
     /** Stores the file's modified time and size if they differ from the stored ones. */

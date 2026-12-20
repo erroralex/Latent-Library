@@ -1,6 +1,7 @@
 package com.nilsson.backend.controller;
 
 import com.nilsson.backend.model.ImageDTO;
+import com.nilsson.backend.model.PagedResponse;
 import com.nilsson.backend.service.PathService;
 import com.nilsson.backend.service.ThumbnailService;
 import com.nilsson.backend.service.UserDataManager;
@@ -15,6 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import javax.sql.DataSource;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -68,13 +70,16 @@ class ImageControllerTest {
     @DisplayName("GET /api/images/search should return JSON list of images")
     void searchImages_ShouldReturnJsonList() throws Exception {
         when(dataManager.findFilesWithFilters(any(), any(), any(), anyInt(), anyInt()))
-                .thenReturn(CompletableFuture.completedFuture(List.of(new ImageDTO("/path.png", 0, ""))));
+                .thenReturn(CompletableFuture.completedFuture(
+                        new PagedResponse<>(List.of(new ImageDTO("/path.png", 0, "")), 2, 2, 0, 1, false)));
 
         mockMvc.perform(get("/api/images/search")
                         .param("page", "0")
                         .param("size", "20")
                         .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].path").value("/path.png"))
+                .andExpect(jsonPath("$.last").value(false));
     }
 
     @Test

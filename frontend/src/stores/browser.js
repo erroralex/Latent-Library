@@ -251,6 +251,16 @@ export const useBrowserStore = defineStore('browser', {
             };
         },
 
+        // The server drops files it cannot find, so a page can be empty without being the last.
+        async searchFrom(page, version) {
+            for (; ; page++) {
+                const {data} = await api.get('/images/search', {params: this.searchParams(page)});
+                if (data.content.length || data.last || version !== this.listVersion) {
+                    return {content: data.content, last: data.last, page};
+                }
+            }
+        },
+
         // Search, filter and collection results are not replaced by the folder listing.
         showsFilteredResults() {
             const filters = [this.selectedModel, this.selectedSampler, this.selectedLora, this.selectedRating];
@@ -461,28 +471,19 @@ export const useBrowserStore = defineStore('browser', {
             const isSearch = this.isSearchListing;
 
             try {
-                let newFiles;
-                let isLast;
-
-                if (isSearch) {
-                    const response = await api.get('/images/search', {params: this.searchParams(nextPage)});
-                    newFiles = response.data;
-                    isLast = newFiles.length < this.pageSize;
-                } else {
-                    const pageData = await this.scanPage(this.lastFolderPath, this.sortOrder, nextPage, this.pageSize);
-                    newFiles = pageData.content;
-                    isLast = pageData.last;
-                }
+                const listing = isSearch
+                    ? await this.searchFrom(nextPage, version)
+                    : {...await this.scanPage(this.lastFolderPath, this.sortOrder, nextPage, this.pageSize), page: nextPage};
 
                 // The list was reloaded while this page was in flight.
                 if (version !== this.listVersion) return;
 
-                if (newFiles.length > 0) {
-                    this.files.push(...newFiles);
-                    this.page = nextPage;
+                if (listing.content.length > 0) {
+                    this.files.push(...listing.content);
+                    this.page = listing.page;
                 }
 
-                this.hasMore = !isLast;
+                this.hasMore = !listing.last;
 
             } catch (error) {
                 console.error('Load more failed:', error);
@@ -577,19 +578,12 @@ export const useBrowserStore = defineStore('browser', {
             const version = this.listVersion;
             this.isSearchListing = true;
             await this.loadSort();
-            const response = await api.get('/images/search', {params: this.searchParams(this.page)});
+            const listing = await this.searchFrom(this.page, version);
             if (version !== this.listVersion) return;
 
-            const newFiles = response.data;
-            if (newFiles.length < this.pageSize) {
-                this.hasMore = false;
-            }
-
-            if (this.page === 0) {
-                this.files = newFiles;
-            } else {
-                this.files = [...this.files, ...newFiles];
-            }
+            this.hasMore = !listing.last;
+            this.files = this.page === 0 ? listing.content : [...this.files, ...listing.content];
+            this.page = listing.page;
         },
 
         clearSearch() {

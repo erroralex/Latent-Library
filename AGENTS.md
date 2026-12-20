@@ -59,6 +59,9 @@
 - **`metadata_fts`** has no unique columns: write it with `rowid = image_id`, and delete its row
   wherever an image row is deleted (no foreign key does it). `image_tags` has no unique
   constraint either.
+- **Missing files keep their rows** (`images.is_missing`): every new listing, count or
+  duplicate query must leave them out. Only an explicit delete or rename in the app removes a
+  row. `IndexingService.reconcileLibrary()` marks and unmarks them at startup.
 - **Never trust `File.exists()`:** it is a stat, not proof the file opens. Never commit a
   response before you know the body can be produced.
 - **Indexing:** `IndexingService.indexFolder()` registers the files and sets the status before

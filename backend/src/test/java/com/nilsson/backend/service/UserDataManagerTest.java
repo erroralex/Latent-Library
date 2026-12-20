@@ -254,4 +254,35 @@ class UserDataManagerTest {
         userDataManager.findFilesWithFilters(null, filters, ImageSort.NEWEST, 0, 100).join();
         verify(collectionService).refreshSmartCollection("Smart");
     }
+
+    @Test
+    @DisplayName("A rename takes over the name of a file that is gone")
+    void renameFile_ReplacesTheRowOfAMissingFile(@TempDir Path tempDir) throws IOException {
+        File file = Files.createFile(tempDir.resolve("a.png")).toFile();
+        when(pathService.getNormalizedAbsolutePath(any(File.class)))
+                .thenAnswer(inv -> inv.<File>getArgument(0).getName());
+        when(imageRepo.getIdByPath("b.png")).thenReturn(3);
+
+        userDataManager.renameFile(file, "b.png");
+
+        var order = inOrder(imageRepo);
+        order.verify(imageRepo).deleteByPath("b.png");
+        order.verify(imageRepo).updatePath("a.png", "b.png");
+    }
+
+    @Test
+    @DisplayName("A move is followed even when a copy of the file is still there")
+    void register_FollowsTheGonePathAmongCopies(@TempDir Path tempDir) throws IOException {
+        File moved = Files.writeString(tempDir.resolve("moved.png"), "content").toFile();
+        File copy = Files.createFile(tempDir.resolve("copy.png")).toFile();
+        when(pathService.getNormalizedAbsolutePath(moved)).thenReturn("moved.png");
+        when(imageRepo.getIdByPath("moved.png")).thenReturn(-1);
+        when(imageRepo.findPathsByHash(anyString())).thenReturn(List.of("copy.png", "gone.png"));
+        when(pathService.resolve("copy.png")).thenReturn(copy);
+        when(pathService.resolve("gone.png")).thenReturn(tempDir.resolve("gone.png").toFile());
+
+        userDataManager.register(moved);
+
+        verify(imageRepo).updatePath("gone.png", "moved.png");
+    }
 }

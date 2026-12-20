@@ -31,7 +31,7 @@ function answer(method, path) {
     if (path === '/system/version') return {version: '1.3.0'}
     if (path === '/library/scan') return {content: files, last: true, totalPages: 1}
     if (path === '/library/indexing-status') return {isIndexing: false, totalFiles: 6, processedFiles: 6}
-    if (path === '/images/search') return files.slice(0, 3)
+    if (path === '/images/search') return {content: files.slice(0, 3), last: true}
     if (path === '/images/filters') return {models: ['flux', 'sdxl'], samplers: ['euler'], loras: ['grain']}
     if (path === '/images/metadata') return metadata
     if (path === '/collections' && method === 'GET') {

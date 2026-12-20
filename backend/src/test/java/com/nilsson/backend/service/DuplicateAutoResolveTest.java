@@ -12,10 +12,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import javax.sql.DataSource;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
@@ -28,16 +30,25 @@ class DuplicateAutoResolveTest {
     private final UserDataManager userDataManager = mock(UserDataManager.class);
     private JdbcClient jdbc;
     private DuplicateService service;
+    private Path dir;
 
     @BeforeEach
     void setUp(@TempDir Path tempDir) {
+        dir = tempDir;
         DataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + tempDir.resolve("dup.db"));
         Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
         jdbc = JdbcClient.create(dataSource);
         service = new DuplicateService(dataSource, new PathService(), userDataManager, mock(DHashService.class), 2);
     }
 
-    private void add(String path, String hash, long scanned, long bytes, String resolution, String sizeText) {
+    /** Where a test name such as "/a.png" lives: auto-resolve only weighs files that exist. */
+    private String path(String name) {
+        return dir.resolve(name.substring(1)).toString().replace('\\', '/');
+    }
+
+    private void add(String name, String hash, long scanned, long bytes, String resolution, String sizeText) {
+        String path = path(name);
+        assertDoesNotThrow(() -> Files.createFile(Path.of(path)));
         jdbc.sql("INSERT INTO images(file_path, file_hash, last_scanned, file_size) VALUES (?, ?, ?, ?)")
                 .params(path, hash, scanned, bytes)
                 .update();
@@ -76,7 +87,7 @@ class DuplicateAutoResolveTest {
 
         List<String> expected = new java.util.ArrayList<>(List.of("/big.png", "/new.png", "/old.png", "/sharp.png"));
         expected.remove(survivor);
-        assertEquals(expected, trashed());
+        assertEquals(expected.stream().map(this::path).toList(), trashed());
     }
 
     @Test
@@ -87,7 +98,7 @@ class DuplicateAutoResolveTest {
 
         service.autoResolveDuplicates("LARGEST_FILESIZE");
 
-        assertEquals(List.of("/small.png"), trashed());
+        assertEquals(List.of(path("/small.png")), trashed());
     }
 
     @ParameterizedTest(name = "{0} keeps the first path of a tie")
@@ -98,6 +109,6 @@ class DuplicateAutoResolveTest {
 
         service.autoResolveDuplicates(strategy);
 
-        assertEquals(List.of("/b.png"), trashed());
+        assertEquals(List.of(path("/b.png")), trashed());
     }
 }

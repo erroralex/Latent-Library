@@ -46,13 +46,14 @@ public class DuplicateService {
     public Map<String, Object> getStatus() {
         Integer missingHashes = jdbcClient.sql("""
                             SELECT COUNT(*) FROM images 
-                            WHERE dhash IS NULL OR dhash = 0 
-                            OR file_hash IS NULL OR file_hash = ''
+                            WHERE COALESCE(is_missing, 0) = 0
+                            AND (dhash IS NULL OR dhash = 0 
+                            OR file_hash IS NULL OR file_hash = '')
                         """)
                 .query(Integer.class)
                 .single();
 
-        Integer totalImages = jdbcClient.sql("SELECT COUNT(*) FROM images")
+        Integer totalImages = jdbcClient.sql("SELECT COUNT(*) FROM images WHERE COALESCE(is_missing, 0) = 0")
                 .query(Integer.class)
                 .single();
 
@@ -65,8 +66,9 @@ public class DuplicateService {
     public String scanAndFixHashes() {
         List<String> paths = jdbcClient.sql("""
                             SELECT file_path FROM images 
-                            WHERE dhash IS NULL OR dhash = 0 
-                            OR file_hash IS NULL OR file_hash = ''
+                            WHERE COALESCE(is_missing, 0) = 0
+                            AND (dhash IS NULL OR dhash = 0 
+                            OR file_hash IS NULL OR file_hash = '')
                         """)
                 .query(String.class)
                 .list();
@@ -108,10 +110,10 @@ public class DuplicateService {
         List<ImageRecord> exactDuplicates = jdbcClient.sql("""
                     SELECT id, file_path, dhash, file_hash 
                     FROM images 
-                    WHERE file_hash IN (
+                    WHERE COALESCE(is_missing, 0) = 0 AND file_hash IN (
                         SELECT file_hash 
                         FROM images 
-                        WHERE file_hash IS NOT NULL AND file_hash != '' 
+                        WHERE COALESCE(is_missing, 0) = 0 AND file_hash IS NOT NULL AND file_hash != '' 
                         GROUP BY file_hash 
                         HAVING COUNT(*) > 1
                     )
@@ -134,7 +136,7 @@ public class DuplicateService {
         List<ImageRecord> allImages = jdbcClient.sql("""
                     SELECT id, file_path, dhash, file_hash 
                     FROM images 
-                    WHERE dhash IS NOT NULL AND dhash != 0
+                    WHERE COALESCE(is_missing, 0) = 0 AND dhash IS NOT NULL AND dhash != 0
                 """)
                 .query(ImageRecord.class)
                 .list();
@@ -214,9 +216,9 @@ public class DuplicateService {
                            (SELECT value FROM image_metadata WHERE image_id = i.id AND key = 'Resolution' LIMIT 1) as resolution,
                            (SELECT value FROM image_metadata WHERE image_id = i.id AND key = 'FileSize' LIMIT 1) as filesize
                     FROM images i
-                    WHERE i.%s IN (
+                    WHERE COALESCE(i.is_missing, 0) = 0 AND i.%s IN (
                         SELECT %s FROM images 
-                        WHERE %s IS NOT NULL AND %s != 0 AND %s != ''
+                        WHERE COALESCE(is_missing, 0) = 0 AND %s IS NOT NULL AND %s != 0 AND %s != ''
                         GROUP BY %s HAVING COUNT(*) > 1
                     )
                     ORDER BY i.file_path
@@ -224,7 +226,9 @@ public class DuplicateService {
 
         List<Map<String, Object>> rows = jdbcClient.sql(sql).query().listOfRows();
 
+        // A file can be gone before it is marked, and keeping it would trash the copy that is left.
         Map<Object, List<Map<String, Object>>> groups = rows.stream()
+                .filter(row -> pathService.resolve((String) row.get("file_path")).isFile())
                 .collect(Collectors.groupingBy(row -> row.get("hash")));
 
         List<String> pathsToDelete = new ArrayList<>();

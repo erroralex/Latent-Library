@@ -5,6 +5,8 @@ import com.nilsson.backend.repository.ImageRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -14,7 +16,6 @@ import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
@@ -30,8 +31,8 @@ import java.util.stream.Stream;
  * <p>
  * Key Responsibilities:
  * <ul>
- *   <li><b>Library Reconciliation:</b> Synchronizes the database state with the physical file system,
- *   identifying missing or deleted files.</li>
+ *   <li><b>Library Reconciliation:</b> Marks files that are gone as missing, and unmarks those that
+ *   return, without ever deleting a row.</li>
  *   <li><b>Parallel Indexing:</b> Registers a folder's files before returning, then reads each new
  *   one once, with a single decode for its perceptual hash and thumbnail.</li>
  *   <li><b>File System Monitoring:</b> Implements a debounced {@link WatchService} to provide real-time
@@ -43,6 +44,7 @@ import java.util.stream.Stream;
 public class IndexingService {
 
     private static final Logger logger = LoggerFactory.getLogger(IndexingService.class);
+    private static final int RECONCILE_BATCH = 500;
 
     private final long debounceDelayMs;
     private final long watchRetryDelayMs;
@@ -102,55 +104,61 @@ public class IndexingService {
         statusTracker.finishScan();
     }
 
+    /** Off the startup thread: a library on a slow or absent drive takes long to look through. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void onStartup() {
+        executor.submit(() -> {
+            try {
+                reconcileLibrary();
+            } catch (Exception e) {
+                logger.warn("Looking for missing files stopped, will retry at next start", e);
+            }
+        });
+    }
+
+    /**
+     * Marks the rows whose file is gone, and brings back those whose file has returned. Rows are
+     * never deleted, so ratings, tags and collections survive an unplugged drive.
+     */
     public void reconcileLibrary() {
-        File lastFolder = dataManager.getLastFolder();
-        if (lastFolder != null && lastFolder.exists() && lastFolder.isDirectory()) {
-            indexFolder(lastFolder, false);
-        }
+        Map<File, Boolean> folders = new HashMap<>();
+        int marked = 0;
+        int returned = 0;
+        int lastId = 0;
+        List<ImageRepository.TrackedFile> batch;
 
-        Runnable lazyReconcileTask = () -> {
-            long start = System.currentTimeMillis();
-            AtomicInteger removedCount = new AtomicInteger(0);
-            AtomicInteger markedMissingCount = new AtomicInteger(0);
-
-            Set<String> checkedDirs = new HashSet<>();
-
-            imageRepo.forEachFilePath(path -> {
+        while (!(batch = imageRepo.findTrackedFiles(lastId, RECONCILE_BATCH)).isEmpty()) {
+            for (ImageRepository.TrackedFile row : batch) {
+                lastId = row.id();
                 try {
-                    File file = pathService.resolve(path);
-                    File parentDir = file.getParentFile();
-
-                    if (parentDir != null) {
-                        String parentPath = parentDir.getAbsolutePath();
-                        if (!checkedDirs.contains(parentPath)) {
-                            if (!parentDir.exists()) {
-                                imageRepo.setMissing(path, true);
-                                markedMissingCount.incrementAndGet();
-                                checkedDirs.add(parentPath);
-                                return;
-                            }
-                            checkedDirs.add(parentPath);
-                        }
-                    }
-
-                    if (!file.exists()) {
-                        imageRepo.deleteByPath(path);
-                        removedCount.incrementAndGet();
-                    } else {
-                        if (imageRepo.isMissing(path)) {
-                            imageRepo.setMissing(path, false);
-                        }
+                    File file = pathService.resolve(row.path());
+                    File parent = file.getParentFile();
+                    // One look at an absent folder spares one for each file in it.
+                    boolean present = (parent == null || folders.computeIfAbsent(parent, File::isDirectory))
+                            && file.isFile();
+                    if (!present && !row.missing()) {
+                        imageRepo.setMissing(row.path(), true);
+                        marked++;
+                    } else if (present && row.missing()) {
+                        restore(file);
+                        claimAndRead(file, true);
+                        returned++;
                     }
                 } catch (Exception e) {
-                    logger.warn("[Reconcile] Error checking path: {}. Skipping.", path);
+                    logger.warn("Could not check for the file: {}", row.path(), e);
                 }
-            });
+            }
+        }
 
-            logger.info("[Reconcile] Background reconciliation finished. Removed: {}, Marked Missing: {} in {}ms",
-                    removedCount.get(), markedMissingCount.get(), (System.currentTimeMillis() - start));
-        };
+        if (marked > 0 || returned > 0) {
+            logger.info("Missing files: {} newly gone, {} returned", marked, returned);
+        }
+    }
 
-        executor.submit(lazyReconcileTask);
+    /** Unmarks a file that is back. The hash comes first: if it fails, the file stays marked. */
+    private void restore(File file) {
+        dataManager.refreshHash(file);
+        imageRepo.setMissing(pathService.getNormalizedAbsolutePath(file), false);
     }
 
     public void indexFolder(File folder) {
@@ -187,7 +195,7 @@ public class IndexingService {
                 // Catches edits made while the app was closed.
                 dataManager.recordFileStats(file);
                 if (imageRepo.isMissing(path)) {
-                    imageRepo.setMissing(path, false);
+                    restore(file);
                     returned.add(file);
                     pending.add(file);
                 } else if (!dataManager.hasCachedMetadata(file)) {
@@ -403,6 +411,9 @@ public class IndexingService {
 
     private void handleFileCreation(File file) {
         try {
+            if (imageRepo.isMissing(pathService.getNormalizedAbsolutePath(file))) {
+                restore(file);
+            }
             readFile(file);
         } catch (Exception e) {
             logger.error("Error processing new file: {}", file.getName(), e);
@@ -411,7 +422,11 @@ public class IndexingService {
 
     private void handleFileDeletion(File file) {
         try {
-            imageRepo.deleteByPath(pathService.getNormalizedAbsolutePath(file));
+            // Not if it was replaced in the meantime. A rename is a delete and a create, and
+            // keeping the row lets the create follow it.
+            if (!file.isFile()) {
+                imageRepo.setMissing(pathService.getNormalizedAbsolutePath(file), true);
+            }
         } catch (Exception e) {
             logger.error("Error processing deleted file: {}", file.getName(), e);
         }

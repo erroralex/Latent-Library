@@ -101,7 +101,8 @@ public class ImageMetadataRepository {
         if (key == null || key.isBlank()) {
             throw new ValidationException("Metadata key is required to fetch distinct values.");
         }
-        return jdbcClient.sql("SELECT DISTINCT value FROM image_metadata WHERE key = ? ORDER BY value ASC")
+        return jdbcClient.sql("SELECT DISTINCT value FROM image_metadata WHERE key = ? "
+                        + "AND image_id NOT IN (SELECT id FROM images WHERE is_missing = 1) ORDER BY value ASC")
                 .param(key)
                 .query(String.class)
                 .list()

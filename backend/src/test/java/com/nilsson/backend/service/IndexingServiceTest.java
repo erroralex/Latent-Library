@@ -41,8 +41,8 @@ import static org.mockito.Mockito.*;
  * <ul>
  *   <li><b>Parallel Indexing:</b> Verifies that multiple images are processed concurrently,
  *   metadata is extracted, and thumbnails are preloaded.</li>
- *   <li><b>Library Reconciliation:</b> Validates the synchronization logic that removes obsolete
- *   database records (ghost files) and marks unreachable directories as missing.</li>
+ *   <li><b>Library Reconciliation:</b> Missing files are covered by
+ *   {@link MissingFilesTest}.</li>
  *   <li><b>Task Cancellation:</b> Ensures that ongoing indexing operations can be gracefully
  *   interrupted, preventing resource leaks and ensuring thread safety.</li>
  * </ul>
@@ -222,57 +222,6 @@ class IndexingServiceTest {
     }
 
     @Test
-    void reconcileLibrary_ShouldRemoveGhostRecords(@TempDir Path tempDir) {
-        File existingDir = tempDir.toFile();
-        String ghostPath = new File(existingDir, "ghost.png").getAbsolutePath().replace("\\", "/");
-
-        when(dataManager.getLastFolder()).thenReturn(null);
-
-        doAnswer(invocation -> {
-            java.util.function.Consumer<String> consumer = invocation.getArgument(0);
-            consumer.accept(ghostPath);
-            return null;
-        }).when(imageRepo).forEachFilePath(any());
-
-        when(pathService.resolve(ghostPath)).thenReturn(new File(ghostPath));
-
-        indexingService.reconcileLibrary();
-
-        try {
-            Thread.sleep(200);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-
-        verify(imageRepo).deleteByPath(ghostPath);
-    }
-
-    @Test
-    void reconcileLibrary_ShouldMarkAsMissingIfFolderIsGone() {
-        String missingFolderPath = "/missing/drive/img.png";
-        when(dataManager.getLastFolder()).thenReturn(null);
-
-        doAnswer(invocation -> {
-            java.util.function.Consumer<String> consumer = invocation.getArgument(0);
-            consumer.accept(missingFolderPath);
-            return null;
-        }).when(imageRepo).forEachFilePath(any());
-
-        when(pathService.resolve(missingFolderPath)).thenReturn(new File(missingFolderPath));
-
-        indexingService.reconcileLibrary();
-
-        try {
-            Thread.sleep(200);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-
-        verify(imageRepo).setMissing(missingFolderPath, true);
-        verify(imageRepo, never()).deleteByPath(anyString());
-    }
-
-    @Test
     void stopWatching_ShouldTerminateWatcher_NotResurrectIt(@TempDir Path tempDir) throws Exception {
         // A watcher blocked in take() is stopped by interrupting it. InterruptedException clears the
         // interrupt flag, so a loop guarded only by isInterrupted() used to fall through, build a
@@ -372,7 +321,7 @@ class IndexingServiceTest {
     }
 
     @Test
-    void watcher_ShouldRegisterNewImagesAndRemoveDeletedOnes(@TempDir Path tempDir) throws Exception {
+    void watcher_ShouldRegisterNewImagesAndHideDeletedOnes(@TempDir Path tempDir) throws Exception {
         org.mockito.Mockito.lenient().when(pathService.getNormalizedAbsolutePath(any(File.class)))
                 .thenAnswer(inv -> inv.<File>getArgument(0).getName());
         CountDownLatch created = new CountDownLatch(1);
@@ -399,7 +348,8 @@ class IndexingServiceTest {
 
             Files.delete(image);
             assertTrue(deleted.await(10, TimeUnit.SECONDS), "No delete event");
-            org.mockito.Mockito.verify(imageRepo, org.mockito.Mockito.atLeastOnce()).deleteByPath("new.png");
+            org.mockito.Mockito.verify(imageRepo, org.mockito.Mockito.atLeastOnce()).setMissing("new.png", true);
+            org.mockito.Mockito.verify(imageRepo, never()).deleteByPath(any());
             org.junit.jupiter.api.Assertions.assertFalse(seen.contains("notes.txt"), "Non-images must be ignored");
         } finally {
             service.stopWatching();

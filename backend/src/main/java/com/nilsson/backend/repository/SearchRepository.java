@@ -73,6 +73,17 @@ public class SearchRepository {
                 .list();
     }
 
+    /** How many images {@link #findPaths} would return without paging. */
+    public long countPaths(String query, Map<String, List<String>> filters, String collectionName) {
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM images i ");
+        appendCriteria(sql, params, query, filters, collectionName, collectionName);
+        return jdbcClient.sql(sql.toString())
+                .params(params)
+                .query(Long.class)
+                .single();
+    }
+
     private List<String> search(String query, Map<String, List<String>> filters, String collectionName,
                                 String excludedFrom, ImageSort sort, int offset, int limit) {
         if (offset < 0) throw new ValidationException("Offset cannot be negative.");

@@ -40,7 +40,7 @@ beforeEach(() => {
 
     api.get.mockReset().mockImplementation(async (url, config) => {
         if (url === '/images/search') {
-            return {data: found.slice(config.params.page * config.params.size, (config.params.page + 1) * config.params.size)};
+            return {data: pageOf(found, config.params.page, config.params.size)};
         }
         if (url === '/system/sort') return {data: {sort: 'NEWEST'}};
         return {data: {}};
@@ -106,6 +106,39 @@ describe('paging', () => {
 
         expect(searches()).toHaveLength(0);
         expect(scans().at(-1)).toMatchObject({page: 1, skipIndex: true});
+    });
+});
+
+describe('files that vanish before the response', () => {
+    // The server drops what it cannot find, so a page can be short, or empty, without being the last.
+    const answerWith = pages => {
+        const answer = api.get.getMockImplementation();
+        api.get.mockImplementation(async (url, config) =>
+            url === '/images/search' ? {data: pages[config.params.page]} : answer(url, config));
+    };
+    const page = (names, last) => ({content: names.map(n => image(n)), last});
+
+    it('keeps paging after a short page', async () => {
+        answerWith([page(['a'], false), page(['b'], true)]);
+        await store.search('cat');
+        expect(store.hasMore).toBe(true);
+
+        await store.loadMoreImages();
+
+        expect(store.files).toHaveLength(2);
+        expect(store.hasMore).toBe(false);
+    });
+
+    it('skips over empty pages', async () => {
+        answerWith([page([], false), page(['a'], false), page([], false), page(['b'], true)]);
+        await store.search('cat');
+        expect(store.files).toHaveLength(1);
+
+        await store.loadMoreImages();
+
+        expect(store.files).toHaveLength(2);
+        expect(store.page).toBe(3);
+        expect(store.hasMore).toBe(false);
     });
 });
 

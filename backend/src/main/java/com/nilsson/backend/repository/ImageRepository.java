@@ -5,8 +5,6 @@ import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.ImageInfo;
 import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.UpdateMetadataRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -19,9 +17,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Repository for managing core image entities and their persistent state within the library.
@@ -50,8 +46,9 @@ import java.util.stream.Stream;
 @Repository
 public class ImageRepository {
 
-    private static final Logger log = LoggerFactory.getLogger(ImageRepository.class);
     private final JdbcClient jdbcClient;
+    /** Not indexable, so it never takes a query away from the sort or path indexes. */
+    private static final String PRESENT = " AND COALESCE(is_missing, 0) = 0";
     /** No further slash after the folder's own. SQLite counts characters, not Java chars. */
     private static final String DIRECT_CHILD = " AND instr(substr(file_path, length(?) + 2), '/') = 0";
 
@@ -106,14 +103,14 @@ public class ImageRepository {
         // '0' is the character after '/'.
         List<Object> params = new ArrayList<>(List.of(folder + "/", folder + "0"));
 
-        Long total = jdbcClient.sql("SELECT COUNT(*) FROM images WHERE file_path >= ? AND file_path < ?"
+        Long total = jdbcClient.sql("SELECT COUNT(*) FROM images WHERE file_path >= ? AND file_path < ?" + PRESENT
                         + (recursive ? "" : DIRECT_CHILD))
                 .params(recursive ? params : append(params, folder))
                 .query(Long.class)
                 .single();
 
         // The + keeps the range off the file_path index, so the sort index serves ORDER BY.
-        String querySql = "SELECT file_path FROM images WHERE +file_path >= ? AND +file_path < ?"
+        String querySql = "SELECT file_path FROM images WHERE +file_path >= ? AND +file_path < ?" + PRESENT
                 + (recursive ? "" : DIRECT_CHILD) + " ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
         List<Object> pageParams = recursive ? params : append(params, folder);
 
@@ -216,18 +213,27 @@ public class ImageRepository {
         }
     }
 
-    public void forEachFilePath(Consumer<String> action) {
-        if (action == null) {
-            throw new ValidationException("Consumer action cannot be null.");
-        }
-        try (Stream<String> pathStream = jdbcClient.sql("SELECT file_path FROM images")
-                .query(String.class)
-                .stream()) {
-            pathStream.forEach(action);
-        } catch (Exception e) {
-            log.error("Error during streaming library traversal", e);
-            throw new ApplicationException("Failed to traverse image library.", e);
-        }
+    /** A row and whether its file was gone when last looked at. */
+    public record TrackedFile(int id, String path, boolean missing) {
+    }
+
+    /** Pages by id (primary key), so that a caller may update rows between pages. */
+    public List<TrackedFile> findTrackedFiles(int afterId, int limit) {
+        return jdbcClient.sql("SELECT id, file_path, COALESCE(is_missing, 0) AS missing FROM images "
+                        + "WHERE id > ? ORDER BY id LIMIT ?")
+                .param(afterId)
+                .param(limit)
+                .query((rs, rowNum) -> new TrackedFile(rs.getInt("id"), rs.getString("file_path"),
+                        rs.getBoolean("missing")))
+                .list();
+    }
+
+    @Transactional
+    public void updateHash(String path, String hash) {
+        jdbcClient.sql("UPDATE images SET file_hash = ? WHERE file_path = ?")
+                .param(hash)
+                .param(path)
+                .update();
     }
 
     /** An image row's id and stored path. */

@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 238, frontend 96, Electron 8._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 98, Electron 8._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -80,6 +80,11 @@ Token files and the four vendored skills should be re-vendored as a suite.
   no longer time out. On 5,000 images (9800X3D, `-Xmx2g`): indexed in 32 s (was 232 s), peak
   private 1,190 MB, no warnings. The first scan call takes 4.6 to 6 s (it returned nothing in
   0.04 s before) and a revisit 0.8 s. Checked in the built UI with headless Edge, not Electron.
+- **Phase 5 of the fix plan (unreleased):** files that are gone are marked `is_missing`, never
+  deleted, at startup (in the background), on a folder scan when they return, and by the folder
+  watcher. Listings, search, counts, filter values and duplicate detection leave them out.
+  `/images/search` returns a `PagedResponse`, so a short page no longer ends the scrolling.
+  Checked with the packaged jar (folder removed, restart, folder back, restart), not Electron.
 - **Unreadable subfolders (unreleased):** a recursive scan skips them and indexes the rest,
   where one used to stop the whole scan.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
@@ -97,7 +102,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Phase 5 of the fix plan** (deleted and moved files).
+1. **Phase 6 of the fix plan** (startup and packaging).
    Releasing 1.3.1 is optional; its note must say that going back to 1.2.2 loses the settings.
 2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
@@ -117,9 +122,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **The splash can stay open:** seen when the app was started from a script, with and
   without the Phase 1 changes; closing the window then does not quit. Not checked in a
   normal launch.
-- **Scrolling can stop early:** `findFilesWithFilters` drops files that no longer exist
-  after paging, and the frontend treats a short page as the last. Found by reading the
-  code, not reproduced.
+- **A new file can inherit a deleted one's rating, tags and notes** when it takes the same
+  path, because the row is kept. Metadata and hash are read again.
+- **A file deleted outside the watched folder while the app runs** stays in folder listings
+  until the next start.
 - **Opening a large folder waits for registration:** `/library/scan` hashes and inserts new
   files one by one on the request. Hash them in parallel if 5 s is too long.
 - **Scrub decodes outside the memory budget**, because refusing a large image there would stop
@@ -142,6 +148,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-20: A file that is gone keeps its row (`is_missing`), so ratings, tags and
+  collections survive an unplugged drive. Only deleting or renaming inside the app removes a row.
 - 2026-12-20: Cached metadata without a `Model` is still read again on lookup, so a better
   parser reaches existing libraries without clearing the cache (the Rust edition does the
   same). Only the metadata is parsed; the image is not decoded unless a model turns up.
