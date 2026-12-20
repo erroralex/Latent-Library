@@ -19,6 +19,9 @@
 - **`ImageController.requireReadableFile()`**: guard for any endpoint that streams a file.
 - **`ImageSort`** (`model/ImageSort.java`): the only source of `ORDER BY` for image
   listings; each value matches an index from the `V3` or `V4` migration.
+- **`PathService.isExcluded()`**: the only check for excluded folders (whole names, not prefixes).
+- **`DataRepairService`**: startup repair of rows an earlier version wrote wrongly (rows only,
+  never the schema). Keep each repair a no-op on a sound database.
 - **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
 - **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
 - **`isWebLink()` / `isAppUrl()`** (`electron/links.js`): check any URL before it is opened
@@ -50,6 +53,9 @@
   the packaged app will not start.
 - **`DATABASE_TOO_NEW`** in the backend output (`DatabaseConfig`) is what `electron/main.js`
   looks for to explain a refused database. Change both together.
+- **`metadata_fts`** has no unique columns: write it with `rowid = image_id`, and delete its row
+  wherever an image row is deleted (no foreign key does it). `image_tags` has no unique
+  constraint either.
 - **Never trust `File.exists()`:** it is a stat, not proof the file opens. Never commit a
   response before you know the body can be produced.
 - **Indexing is fire-and-forget:** `IndexingService.indexFolder()` returns before data is

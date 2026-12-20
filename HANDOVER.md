@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 205, frontend 96, Electron 8._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 225, frontend 96, Electron 8._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -68,6 +68,12 @@ Token files and the four vendored skills should be re-vendored as a suite.
   overrides, control labels and `npm run visual`. Added on top: a keyboard focus ring,
   `LDialog` closing on Escape when mounted open, and `/?collection=X` opening the collection on
   page load. Checked in Electron with generated images, by script rather than by hand.
+- **Phase 3 of the fix plan (unreleased):** folder listings compare paths literally (`_`, `%`,
+  `[` and sibling folders), excluded folders match whole names, the search table keeps one row
+  per image, tags are stored once, NULL values stay out of the search text, an empty
+  `includeAiTags` is ignored and duplicate ties keep the first path. `DataRepairService` cleans
+  existing databases at startup (checked with the packaged jar). The listing, exclusion and
+  other fixes are not copied to the Rust repo.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
@@ -83,8 +89,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Phase 3 of the fix plan** (database and listing bugs). Releasing 1.3.1 first is
-   optional; its note must say that going back to 1.2.2 loses the settings.
+1. **Phase 4 of the fix plan** (indexing and thumbnails); decision 5 needs a yes first.
+   Releasing 1.3.1 is optional; its note must say that going back to 1.2.2 loses the settings.
 2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
 3. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
