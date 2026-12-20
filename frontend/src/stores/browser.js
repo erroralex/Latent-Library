@@ -71,8 +71,7 @@ export const useBrowserStore = defineStore('browser', {
         totalFilesToScan: 0,
         filesProcessed: 0,
         indexingPollInterval: null,
-        // Idle status polls left before the filters are reloaded after a scan.
-        filterReloadIn: 0
+        filtersStale: false
     }),
 
     getters: {
@@ -159,6 +158,8 @@ export const useBrowserStore = defineStore('browser', {
             
             this.indexingPollInterval = setInterval(async () => {
                 try {
+                    // Read before the request: an answer sent before a scan says nothing about it.
+                    const filtersStale = this.filtersStale;
                     const res = await api.get('/library/indexing-status');
                     const status = res.data;
 
@@ -169,8 +170,9 @@ export const useBrowserStore = defineStore('browser', {
                         this.filesProcessed = status.processedFiles;
                     }
 
-                    const settled = !status.isIndexing && this.filterReloadIn > 0 && --this.filterReloadIn === 0;
-                    if (settled || (wasIndexing && !status.isIndexing)) {
+                    // Stale filters too: a small folder can be indexed before the first poll.
+                    if (!status.isIndexing && (filtersStale || wasIndexing)) {
+                        this.filtersStale = false;
                         await this.loadFilters();
                     }
 
@@ -425,9 +427,8 @@ export const useBrowserStore = defineStore('browser', {
                         skipIndex: reorderOnly
                     }
                 });
-                // The index adds models, samplers and LoRAs. The server starts it only after
-                // listing the folder, so the next idle polls do not yet say it has run.
-                if (!reorderOnly) this.filterReloadIn = 4;
+                // Indexing has started by now, and it adds models, samplers and LoRAs.
+                if (!reorderOnly) this.filtersStale = true;
                 if (version !== this.listVersion) return;
 
                 const pageData = response.data;

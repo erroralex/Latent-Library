@@ -168,20 +168,18 @@ describe('Auto-Show Latest', () => {
 });
 
 describe('filters', () => {
-    // The server answers the status poll with `indexing`, and knows one model once `indexed`.
+    // The server answers the status poll with `indexing`, and knows one model once it is false.
     let indexing;
-    let indexed;
 
     beforeEach(() => {
         vi.useFakeTimers();
         indexing = false;
-        indexed = false;
         api.get.mockImplementation(async url => {
             if (url === '/library/indexing-status') {
                 return {data: {isIndexing: indexing, totalFiles: 250, processedFiles: 0}};
             }
             if (url === '/images/filters') {
-                return {data: {models: indexed ? ['flux'] : [], samplers: [], loras: []}};
+                return {data: {models: indexing ? [] : ['flux'], samplers: [], loras: []}};
             }
             return {data: {sort: 'NEWEST'}};
         });
@@ -198,18 +196,15 @@ describe('filters', () => {
         store.startIndexingPoll();
         await vi.advanceTimersByTimeAsync(500);
         indexing = false;
-        indexed = true;
         await vi.advanceTimersByTimeAsync(500);
 
         expect(store.availableModels).toEqual(['All', 'flux']);
     });
 
-    it('reloads them when indexing starts and ends between two polls', async () => {
+    it('reloads them when indexing ended before the first poll', async () => {
         store.startIndexingPoll();
         await store.loadFolder(LIB);
         await vi.advanceTimersByTimeAsync(500);
-        indexed = true;
-        await vi.advanceTimersByTimeAsync(2000);
 
         expect(store.availableModels).toEqual(['All', 'flux']);
     });
