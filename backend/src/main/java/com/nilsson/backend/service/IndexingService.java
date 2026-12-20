@@ -155,9 +155,7 @@ public class IndexingService {
 
         String folderPath = pathService.getNormalizedAbsolutePath(folder);
         List<String> excludedPaths = dataManager.getExcludedPaths();
-        for (String excluded : excludedPaths) {
-            if (folderPath.startsWith(excluded.replace("\\", "/"))) return;
-        }
+        if (PathService.isExcluded(folderPath, excludedPaths)) return;
 
         logger.info("Indexing folder: {} (Recursive: {})", folder.getName(), recursive);
 
@@ -178,10 +176,8 @@ public class IndexingService {
                         @Override
                         public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
                             String dirPath = pathService.getNormalizedAbsolutePath(dir.toFile());
-                            for (String excluded : excludedPaths) {
-                                if (dirPath.startsWith(excluded.replace("\\", "/"))) {
-                                    return FileVisitResult.SKIP_SUBTREE;
-                                }
+                            if (PathService.isExcluded(dirPath, excludedPaths)) {
+                                return FileVisitResult.SKIP_SUBTREE;
                             }
                             return FileVisitResult.CONTINUE;
                         }
@@ -386,13 +382,8 @@ public class IndexingService {
         if (recursive) {
             try (Stream<Path> stream = Files.walk(folder.toPath())) {
                 stream.filter(p -> !Files.isDirectory(p))
-                      .filter(p -> {
-                          String pStr = pathService.getNormalizedAbsolutePath(p.toFile());
-                          for (String excluded : excludedPaths) {
-                              if (pStr.startsWith(excluded.replace("\\", "/"))) return false;
-                          }
-                          return true;
-                      })
+                      .filter(p -> !PathService.isExcluded(
+                              pathService.getNormalizedAbsolutePath(p.toFile()), excludedPaths))
                       .map(Path::toFile)
                       .filter(this::isImageFile)
                       .forEach(files::add);

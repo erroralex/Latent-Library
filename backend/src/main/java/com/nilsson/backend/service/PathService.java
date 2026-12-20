@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.io.File;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -58,5 +59,19 @@ public class PathService {
             logger.error("Failed to normalize file path: {}", file.getName(), e);
             return file.getAbsolutePath().replace("\\", "/");
         }
+    }
+
+    /** Whether a normalized path is one of the excluded folders or lies inside one. */
+    public static boolean isExcluded(String path, List<String> excludedFolders) {
+        for (String excluded : excludedFolders) {
+            String folder = excluded.replace("\\", "/");
+            if (folder.endsWith("/")) {
+                folder = folder.substring(0, folder.length() - 1);
+            }
+            if (path.equals(folder) || path.startsWith(folder + "/")) {
+                return true;
+            }
+        }
+        return false;
     }
 }

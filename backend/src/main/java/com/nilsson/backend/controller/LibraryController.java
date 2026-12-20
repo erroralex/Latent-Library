@@ -89,10 +89,8 @@ public class LibraryController {
 
             String folderPath = pathService.getNormalizedAbsolutePath(folder);
             List<String> excludedPaths = userDataManager.getExcludedPaths();
-            boolean isExcluded = excludedPaths.stream()
-                    .anyMatch(ex -> folderPath.startsWith(ex.replace("\\", "/")));
 
-            if (!isExcluded) {
+            if (!PathService.isExcluded(folderPath, excludedPaths)) {
                 indexingService.indexFolder(folder, recursive);
                 indexingService.startWatching(folder, null);
             }
