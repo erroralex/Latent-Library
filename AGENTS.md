@@ -31,6 +31,9 @@
   Design System primitives; prefer them over raw PrimeVue.
 - **`UserDataManager.recordFileStats(file)`**: stores a file's modified time and size.
   Call it wherever a file is registered or seen changed, or date and size sorts go stale.
+- **`ImageDecoder.decode()`** (`service/ImageDecoder.java`): decode whole images for hashing,
+  thumbnails or tagging through it, so they share one memory budget (half the heap). Never call
+  it from inside its own callback.
 - **`galleryWindow()` / `menuPosition()`** (`frontend/src/composables/`): which gallery rows to
   render, and where a context menu goes so that it stays on screen.
 - **`mountWithApp()`** (`frontend/src/test/mount.js`): mounts a component with Pinia and PrimeVue
@@ -58,9 +61,12 @@
   constraint either.
 - **Never trust `File.exists()`:** it is a stat, not proof the file opens. Never commit a
   response before you know the body can be produced.
-- **Indexing is fire-and-forget:** `IndexingService.indexFolder()` returns before data is
-  written, so `/library/scan` can return an empty page on a first visit. Any UI action that
-  reads right after triggering indexing needs a follow-up fetch.
+- **Indexing:** `IndexingService.indexFolder()` registers the files and sets the status before
+  it returns, then reads metadata in the background. A page listed right after `/library/scan`
+  has the files but not yet their models, so filter values need a reload when the scan ends.
+- **Mocked `synchronized` methods:** a Mockito `timeout()` verification of one holds the mock's
+  monitor, so the call it waits for blocks. Lock inside the method body instead
+  (`IndexingStatusTracker`).
 - **`InterruptedException`:** restore the interrupt flag and break; `ClosedWatchServiceException`
   is the stop signal. `startWatching`/`stopWatching` stay `synchronized` (two overlapping scans
   fire per navigation).

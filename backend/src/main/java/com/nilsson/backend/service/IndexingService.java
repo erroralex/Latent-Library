@@ -9,11 +9,14 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -21,20 +24,18 @@ import java.util.stream.Stream;
  * Service responsible for background image indexing, library reconciliation, and real-time file system monitoring.
  * <p>
  * This service manages the discovery and synchronization of image files within the user's library. It
- * performs deep indexing of folders, extracting metadata and generating thumbnails in parallel using
- * virtual threads. It also implements a robust file system watcher to detect and react to changes
+ * performs deep indexing of folders, extracting metadata and generating thumbnails on a fixed pool
+ * of threads. It also implements a robust file system watcher to detect and react to changes
  * (creations, deletions, modifications) in the currently active directory.
  * <p>
  * Key Responsibilities:
  * <ul>
  *   <li><b>Library Reconciliation:</b> Synchronizes the database state with the physical file system,
  *   identifying missing or deleted files.</li>
- *   <li><b>Parallel Indexing:</b> Utilizes Java 21 Virtual Threads to process large batches of images
- *   concurrently, extracting metadata and calculating perceptual hashes.</li>
+ *   <li><b>Parallel Indexing:</b> Registers a folder's files before returning, then reads each new
+ *   one once, with a single decode for its perceptual hash and thumbnail.</li>
  *   <li><b>File System Monitoring:</b> Implements a debounced {@link WatchService} to provide real-time
  *   updates to the library as files are added or removed.</li>
- *   <li><b>Resource Management:</b> Employs a {@link Semaphore} to prevent system saturation during
- *   intensive recursive scans.</li>
  *   <li><b>Progress Tracking:</b> Updates the {@link IndexingStatusTracker} to provide real-time feedback to the UI.</li>
  * </ul>
  */
@@ -43,7 +44,6 @@ public class IndexingService {
 
     private static final Logger logger = LoggerFactory.getLogger(IndexingService.class);
 
-    private final int batchSize;
     private final long debounceDelayMs;
     private final long watchRetryDelayMs;
 
@@ -53,15 +53,20 @@ public class IndexingService {
     private final PathService pathService;
     private final ThumbnailService thumbnailService;
     private final ExecutorService executor;
+    private final ExecutorService readers;
     private final ScheduledExecutorService scheduler;
     private final DHashService dHashService;
     private final IndexingStatusTracker statusTracker;
-    
+
     private WatchService watchService;
     private Thread watchThread;
     private final Map<String, Long> pendingEvents = new ConcurrentHashMap<>();
 
-    private final Semaphore processingPermits;
+    /** The files being read or queued for it. */
+    private final Map<File, CompletableFuture<Void>> claims = new ConcurrentHashMap<>();
+    /** Raised to drop the queued reads. */
+    private final AtomicLong generation = new AtomicLong();
+    private final ReentrantLock writeLock = new ReentrantLock();
 
     public IndexingService(ImageRepository imageRepo,
                            MetadataService metaService,
@@ -70,10 +75,8 @@ public class IndexingService {
                            ThumbnailService thumbnailService,
                            DHashService dHashService,
                            IndexingStatusTracker statusTracker,
-                           @Value("${app.indexing.batch-size:20}") int batchSize,
                            @Value("${app.indexing.debounce-ms:500}") long debounceDelayMs,
-                           @Value("${app.indexing.watch-retry-ms:5000}") long watchRetryDelayMs,
-                           @Value("${app.indexing.max-concurrent:10}") int maxConcurrent) {
+                           @Value("${app.indexing.watch-retry-ms:5000}") long watchRetryDelayMs) {
         this.imageRepo = imageRepo;
         this.metaService = metaService;
         this.dataManager = dataManager;
@@ -81,17 +84,21 @@ public class IndexingService {
         this.thumbnailService = thumbnailService;
         this.dHashService = dHashService;
         this.statusTracker = statusTracker;
-        this.batchSize = batchSize;
         this.debounceDelayMs = debounceDelayMs;
         this.watchRetryDelayMs = watchRetryDelayMs;
         this.executor = Executors.newVirtualThreadPerTaskExecutor();
+        // Platform threads: decoding is CPU work and would starve the virtual threads' carriers.
+        this.readers = Executors.newFixedThreadPool(
+                Math.max(2, Runtime.getRuntime().availableProcessors() - 2),
+                Thread.ofPlatform().name("indexer-", 0).daemon().factory());
         this.scheduler = Executors.newSingleThreadScheduledExecutor();
-        this.processingPermits = new Semaphore(maxConcurrent);
     }
 
     public void cancel() {
         stopWatching();
         scheduler.shutdownNow();
+        generation.incrementAndGet();
+        claims.clear();
         statusTracker.finishScan();
     }
 
@@ -159,93 +166,121 @@ public class IndexingService {
 
         logger.info("Indexing folder: {} (Recursive: {})", folder.getName(), recursive);
 
-        Runnable scanTask = () -> {
+        long turn = thumbnailService.newPreloadTurn();
+        List<File> allFiles;
+        try {
+            allFiles = findImages(folder, recursive, excludedPaths);
+        } catch (IOException | UncheckedIOException e) {
+            logger.error("Failed to scan folder: {}", folder.getAbsolutePath(), e);
+            statusTracker.finishScan();
+            return;
+        }
+
+        // Registered and counted before returning, so that the caller's listing has the files
+        // and the first status poll cannot miss the scan.
+        List<File> pending = new ArrayList<>();
+        Set<File> returned = new HashSet<>();
+        for (File file : allFiles) {
             try {
-                List<File> allFiles = new ArrayList<>();
-
-                if (recursive) {
-                    Files.walkFileTree(folder.toPath(), new SimpleFileVisitor<Path>() {
-                        @Override
-                        public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                            if (isImageFile(file.toFile())) {
-                                allFiles.add(file.toFile());
-                            }
-                            return FileVisitResult.CONTINUE;
-                        }
-
-                        @Override
-                        public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
-                            String dirPath = pathService.getNormalizedAbsolutePath(dir.toFile());
-                            if (PathService.isExcluded(dirPath, excludedPaths)) {
-                                return FileVisitResult.SKIP_SUBTREE;
-                            }
-                            return FileVisitResult.CONTINUE;
-                        }
-                    });
-                } else {
-                    try (Stream<Path> stream = Files.list(folder.toPath())) {
-                        stream.filter(path -> isImageFile(path.toFile()))
-                                .forEach(path -> allFiles.add(path.toFile()));
-                    }
+                String path = pathService.getNormalizedAbsolutePath(file);
+                dataManager.register(file);
+                // Catches edits made while the app was closed.
+                dataManager.recordFileStats(file);
+                if (imageRepo.isMissing(path)) {
+                    imageRepo.setMissing(path, false);
+                    returned.add(file);
+                    pending.add(file);
+                } else if (!dataManager.hasCachedMetadata(file)) {
+                    pending.add(file);
                 }
-
-                // Filter out files that are already indexed and not missing
-                List<File> newFiles = new ArrayList<>();
-                for (File file : allFiles) {
-                    String path = pathService.getNormalizedAbsolutePath(file);
-                    int id = imageRepo.getIdByPath(path);
-                    if (id == -1 || imageRepo.isMissing(path)) {
-                        newFiles.add(file);
-                    } else {
-                        // Catches edits made while the app was closed.
-                        dataManager.recordFileStats(file);
-                    }
-                }
-
-                if (!newFiles.isEmpty()) {
-                    long scanId = statusTracker.startNewScan(newFiles.size());
-                    startIndexing(newFiles, scanId, null);
-                } else {
-                    statusTracker.finishScan();
-                }
-            } catch (IOException e) {
-                logger.error("Failed to scan folder: {}", folder.getAbsolutePath(), e);
-                statusTracker.finishScan();
+            } catch (Exception e) {
+                logger.warn("Failed to register file: {}", file.getAbsolutePath(), e);
             }
-        };
+        }
 
-        executor.submit(scanTask);
+        readInBackground(pending, returned, statusTracker.startNewScan(pending.size()))
+                // Its own thread: making thumbnails ahead must not hold up the caller.
+                .thenRunAsync(() -> thumbnailService.preloadCache(allFiles, turn), executor);
     }
 
-    public void startIndexing(List<File> files, long scanId, Consumer<BatchResult> onBatchResult) {
-        if (files == null || files.isEmpty()) return;
-
-        thumbnailService.preloadCache(files);
-
-        Runnable task = () -> {
-            int total = files.size();
-            try {
-                for (int i = 0; i < total; i += batchSize) {
-                    int end = Math.min(i + batchSize, total);
-                    List<File> batch = files.subList(i, end);
-
-                    processingPermits.acquire();
-                    try {
-                        BatchResult result = processBatch(batch, scanId);
-                        if (onBatchResult != null) {
-                            onBatchResult.accept(result);
-                        }
-                    } finally {
-                        processingPermits.release();
+    private List<File> findImages(File folder, boolean recursive, List<String> excludedPaths) throws IOException {
+        List<File> found = new ArrayList<>();
+        if (recursive) {
+            Files.walkFileTree(folder.toPath(), new SimpleFileVisitor<Path>() {
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                    if (isImageFile(file.toFile())) {
+                        found.add(file.toFile());
                     }
+                    return FileVisitResult.CONTINUE;
                 }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } finally {
-                statusTracker.finishScan();
+
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                    String dirPath = pathService.getNormalizedAbsolutePath(dir.toFile());
+                    if (PathService.isExcluded(dirPath, excludedPaths)) {
+                        return FileVisitResult.SKIP_SUBTREE;
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } else {
+            try (Stream<Path> stream = Files.list(folder.toPath())) {
+                stream.filter(path -> isImageFile(path.toFile()))
+                        .forEach(path -> found.add(path.toFile()));
             }
-        };
-        executor.submit(task);
+        }
+        return found;
+    }
+
+    /** Reads the files' metadata on the indexing threads; the future ends with the scan. */
+    public CompletableFuture<Void> startIndexing(List<File> files, long scanId) {
+        return readInBackground(files, Set.of(), scanId);
+    }
+
+    /** {@code returned} are files that were gone, so what is stored about them may be stale. */
+    private CompletableFuture<Void> readInBackground(List<File> files, Set<File> returned, long scanId) {
+        CompletableFuture<?>[] reads = files.stream()
+                .map(file -> claimAndRead(file, returned.contains(file))
+                        .thenRun(() -> statusTracker.incrementProcessed(scanId)))
+                .toArray(CompletableFuture[]::new);
+        return CompletableFuture.allOf(reads).whenComplete((ignored, error) -> statusTracker.finishScan(scanId));
+    }
+
+    /** One read per file at a time: a second scan waits for the first one's. */
+    private CompletableFuture<Void> claimAndRead(File file, boolean again) {
+        long queuedIn = generation.get();
+        CompletableFuture<Void> mine = new CompletableFuture<>();
+        CompletableFuture<Void> running = claims.putIfAbsent(file, mine);
+        if (running != null) return running;
+
+        readers.execute(() -> {
+            try {
+                // Not if cancelled, or if a scan that ended after this one listed the file read it.
+                if (queuedIn == generation.get() && (again || !dataManager.hasCachedMetadata(file))) {
+                    readFile(file);
+                }
+            } catch (Throwable e) {
+                // An Error from one file, such as a stack overflow, must not end the whole scan.
+                logger.warn("Failed to index file: {}", file.getAbsolutePath(), e);
+            } finally {
+                claims.remove(file, mine);
+                mine.complete(null);
+            }
+        });
+        return mine;
+    }
+
+    private void readFile(File file) {
+        Map<String, String> meta = metaService.getExtractedData(file);
+        long dHash = thumbnailService.index(file, dHashService::calculateDHash);
+        // One writer at a time: SQLite has one, and the rest would only wait on its lock.
+        writeLock.lock();
+        try {
+            dataManager.cacheMetadata(file, meta, dHash);
+        } finally {
+            writeLock.unlock();
+        }
     }
 
     /**
@@ -353,10 +388,7 @@ public class IndexingService {
 
     private void handleFileCreation(File file) {
         try {
-            Map<String, String> meta = metaService.getExtractedData(file);
-            long dHash = dHashService.calculateDHash(file);
-            dataManager.cacheMetadata(file, meta, dHash);
-            thumbnailService.getThumbnail(file);
+            readFile(file);
         } catch (Exception e) {
             logger.error("Error processing new file: {}", file.getName(), e);
         }
@@ -399,29 +431,6 @@ public class IndexingService {
 
         files.sort(Comparator.comparingLong(File::lastModified).reversed());
         return files;
-    }
-
-    private BatchResult processBatch(List<File> batch, long scanId) {
-        Map<File, Map<String, String>> metadataMap = new HashMap<>();
-        Map<File, Integer> ratingMap = new HashMap<>();
-
-        for (File file : batch) {
-            try {
-                Map<String, String> meta = metaService.getExtractedData(file);
-                long dHash = dHashService.calculateDHash(file);
-                dataManager.cacheMetadata(file, meta, dHash);
-                ratingMap.put(file, dataManager.getRating(file));
-                metadataMap.put(file, meta);
-                statusTracker.incrementProcessed(scanId);
-            } catch (Throwable e) {
-                // An Error from one file, such as a stack overflow, must not end the whole scan.
-                logger.warn("Failed to index file: {}", file.getAbsolutePath(), e);
-            }
-        }
-        return new BatchResult(metadataMap, ratingMap);
-    }
-
-    public record BatchResult(Map<File, Map<String, String>> metadata, Map<File, Integer> ratings) {
     }
 
     public enum ChangeType {CREATED, DELETED}

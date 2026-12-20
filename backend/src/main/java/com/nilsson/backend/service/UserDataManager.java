@@ -369,6 +369,11 @@ public class UserDataManager {
         }
     }
 
+    /** Makes sure the file has a row, following a moved file to its new path. Returns its id. */
+    public int register(File file) {
+        return getOrCreateImageIdInternal(file);
+    }
+
     /** Stores the file's modified time and size if they differ from the stored ones. */
     public void recordFileStats(File file) {
         long modified = file.lastModified();

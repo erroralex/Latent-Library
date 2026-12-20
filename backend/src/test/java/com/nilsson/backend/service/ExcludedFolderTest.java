@@ -19,7 +19,7 @@ class ExcludedFolderTest {
     private final IndexingService service = new IndexingService(mock(ImageRepository.class),
             mock(MetadataService.class), mock(UserDataManager.class), new PathService(),
             mock(ThumbnailService.class), mock(DHashService.class), mock(IndexingStatusTracker.class),
-            1, 1, 1, 1);
+            1, 1);
 
     @Test
     @DisplayName("excluding a folder leaves the sibling that shares its prefix")

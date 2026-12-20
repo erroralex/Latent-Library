@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 225, frontend 96, Electron 8._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 237, frontend 96, Electron 8._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -74,6 +74,12 @@ Token files and the four vendored skills should be re-vendored as a suite.
   `includeAiTags` is ignored and duplicate ties keep the first path. `DataRepairService` cleans
   existing databases at startup (checked with the packaged jar). The listing, exclusion and
   other fixes are not copied to the Rust repo.
+- **Phase 4 of the fix plan (unreleased),** all but decision 5: `/library/scan` registers the
+  files before it answers, metadata is read on cores minus 2 threads with one decode per image,
+  decodes share a memory budget, the thumbnail preload stops for a newer folder and thumbnails
+  no longer time out. On 5,000 images (9800X3D, `-Xmx2g`): indexed in 32 s (was 232 s), peak
+  private 1,190 MB, no warnings. The first scan call takes 4.6 to 6 s (it returned nothing in
+  0.04 s before) and a revisit 0.8 s. Checked in the built UI with headless Edge, not Electron.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
@@ -89,7 +95,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Phase 4 of the fix plan** (indexing and thumbnails); decision 5 needs a yes first.
+1. **Decision 5 of the fix plan** (stop re-reading images without a `Model`): needs a yes, as
+   it replaces an existing test. Then **Phase 5** (deleted and moved files).
    Releasing 1.3.1 is optional; its note must say that going back to 1.2.2 loses the settings.
 2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
@@ -112,6 +119,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **Scrolling can stop early:** `findFilesWithFilters` drops files that no longer exist
   after paging, and the frontend treats a short page as the last. Found by reading the
   code, not reproduced.
+- **Opening a large folder waits for registration:** `/library/scan` hashes and inserts new
+  files one by one on the request. Hash them in parallel if 5 s is too long.
+- **Scrub decodes outside the memory budget**, because refusing a large image there would stop
+  it from being scrubbed.
 - **Downgrading loses settings:** 1.2.2 cannot parse the new `sort` field in
   `settings.json` and falls back to defaults. Found by reading the code.
 - **No test in CI sees layout or CSS.** For CSS changes use `npm run visual`.

@@ -17,7 +17,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -64,7 +66,7 @@ class IndexingServiceTest {
     void setUp() {
         indexingService = new IndexingService(
                 imageRepo, metaService, dataManager, pathService, thumbnailService, dHashService, statusTracker,
-                20, 500, 5000, 10
+                500, 5000
         );
     }
 
@@ -74,19 +76,84 @@ class IndexingServiceTest {
         assertTrue(imageFile.createNewFile());
 
         when(metaService.getExtractedData(any())).thenReturn(Map.of("Model", "TestModel"));
-        when(dHashService.calculateDHash(any())).thenReturn(12345L);
+        when(thumbnailService.index(eq(imageFile), any())).thenReturn(12345L);
 
-        CountDownLatch latch = new CountDownLatch(1);
+        indexingService.indexFolder(tempDir.toFile());
 
-        indexingService.startIndexing(List.of(imageFile), 1L, batchResult -> {
-            latch.countDown();
+        verify(dataManager, timeout(5000)).cacheMetadata(eq(imageFile), any(), eq(12345L));
+        verify(thumbnailService, timeout(5000)).preloadCache(eq(List.of(imageFile)), anyLong());
+    }
+
+    @Test
+    void indexFolder_ShouldRegisterAndCountTheFilesBeforeReturning(@TempDir Path tempDir) throws Exception {
+        File image = Files.createFile(tempDir.resolve("new.png")).toFile();
+        CountDownLatch release = new CountDownLatch(1);
+        when(metaService.getExtractedData(image)).thenAnswer(inv -> {
+            release.await(5, TimeUnit.SECONDS);
+            return Map.of();
         });
 
-        boolean completed = latch.await(2, TimeUnit.SECONDS);
-        assertTrue(completed, "Indexing task did not complete in time");
+        indexingService.indexFolder(tempDir.toFile());
 
-        verify(dataManager, atLeastOnce()).cacheMetadata(eq(imageFile), any(), anyLong());
-        verify(thumbnailService, atLeastOnce()).preloadCache(anyList());
+        verify(dataManager).register(image);
+        verify(statusTracker).startNewScan(1);
+        verify(statusTracker, never()).finishScan(anyLong());
+        release.countDown();
+        verify(statusTracker, timeout(5000)).finishScan(anyLong());
+    }
+
+    @Test
+    void overlappingScans_ShouldReadAFileOnce(@TempDir Path tempDir) {
+        File image = tempDir.resolve("shared.png").toFile();
+        CountDownLatch release = new CountDownLatch(1);
+        when(metaService.getExtractedData(image)).thenAnswer(inv -> {
+            release.await(5, TimeUnit.SECONDS);
+            return Map.of();
+        });
+
+        var first = indexingService.startIndexing(List.of(image), 1L);
+        var second = indexingService.startIndexing(List.of(image), 2L);
+        assertFalse(second.isDone(), "The second scan must wait for the first one's read");
+        release.countDown();
+        first.join();
+        second.join();
+
+        verify(metaService, times(1)).getExtractedData(image);
+        verify(statusTracker).incrementProcessed(2L);
+    }
+
+    @Test
+    void startIndexing_ShouldSkipAFileReadSinceItWasListed() {
+        File image = new File("read.png");
+        when(dataManager.hasCachedMetadata(image)).thenReturn(true);
+
+        indexingService.startIndexing(List.of(image), 1L).join();
+
+        verify(metaService, never()).getExtractedData(any());
+    }
+
+    @Test
+    void startIndexing_ShouldReadInParallelAndWriteOneAtATime() {
+        List<File> files = List.of(new File("a.png"), new File("b.png"));
+        CountDownLatch bothReading = new CountDownLatch(2);
+        when(metaService.getExtractedData(any())).thenAnswer(inv -> {
+            bothReading.countDown();
+            assertTrue(bothReading.await(5, TimeUnit.SECONDS), "Files were read one after the other");
+            return Map.of();
+        });
+        AtomicInteger writing = new AtomicInteger();
+        AtomicInteger most = new AtomicInteger();
+        doAnswer(inv -> {
+            most.accumulateAndGet(writing.incrementAndGet(), Math::max);
+            Thread.sleep(50);
+            writing.decrementAndGet();
+            return null;
+        }).when(dataManager).cacheMetadata(any(), any(), anyLong());
+
+        indexingService.startIndexing(files, 1L).join();
+
+        verify(dataManager, times(2)).cacheMetadata(any(), any(), anyLong());
+        assertEquals(1, most.get());
     }
 
     @Test
@@ -96,9 +163,9 @@ class IndexingServiceTest {
         when(metaService.getExtractedData(broken)).thenThrow(new StackOverflowError());
         when(metaService.getExtractedData(fine)).thenReturn(Map.of());
 
-        indexingService.startIndexing(List.of(broken, fine), 1L, null);
+        indexingService.startIndexing(List.of(broken, fine), 1L);
 
-        verify(statusTracker, timeout(5000)).finishScan();
+        verify(statusTracker, timeout(5000)).finishScan(1L);
         verify(dataManager).cacheMetadata(eq(fine), any(), anyLong());
     }
 
@@ -212,7 +279,7 @@ class IndexingServiceTest {
     private IndexingService watcherService() {
         return new IndexingService(
                 imageRepo, metaService, dataManager, pathService, thumbnailService, dHashService, statusTracker,
-                20, 50, 50, 10
+                50, 50
         );
     }
 
@@ -228,9 +295,7 @@ class IndexingServiceTest {
             return Map.of();
         });
 
-        CountDownLatch latch = new CountDownLatch(1);
-
-        indexingService.startIndexing(files, 1L, res -> latch.countDown());
+        indexingService.startIndexing(files, 1L);
 
         Thread.sleep(100);
 
@@ -238,7 +303,7 @@ class IndexingServiceTest {
 
         Thread.sleep(200);
 
-        verify(dataManager, atMost(20)).cacheMetadata(any(), any(), anyLong());
+        verify(dataManager, atMost(3 * Runtime.getRuntime().availableProcessors())).cacheMetadata(any(), any(), anyLong());
     }
 
     @Test
@@ -247,7 +312,7 @@ class IndexingServiceTest {
         assertTrue(imageFile.createNewFile());
         when(pathService.getNormalizedAbsolutePath(any(File.class))).thenReturn("known.jpg");
         when(dataManager.getExcludedPaths()).thenReturn(java.util.List.of());
-        when(imageRepo.getIdByPath("known.jpg")).thenReturn(1);
+        when(dataManager.hasCachedMetadata(imageFile)).thenReturn(true);
 
         indexingService.indexFolder(tempDir.toFile());
 
