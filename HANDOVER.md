@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 99, Electron 12._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 99, Electron 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -108,6 +108,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
   absolute paths. The backend is now started with relative ones; checked on Windows with the
   runtime moved and `-Xshare:on`.
 - **AI tagger on the upgrade branch:** tags an image on Windows (checked by hand).
+- **macOS data folder (same branch):** it was inside the app bundle, so replacing the app
+  deleted the library. It is now beside the bundle, or in Application Support if that cannot be
+  written (`electron/data-dir.js`). Tested with temporary folders, **not on a Mac**. A release
+  note must tell macOS users to copy `Contents/MacOS/data` out before updating.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
@@ -137,9 +141,6 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 4. Open problems
 
-- **macOS keeps `data/` inside the app bundle** (`Contents/MacOS/data`, read from
-  `resolveAppDataDir()`, not tried on a Mac), so replacing the app on update deletes the
-  library. The README now says so; moving the folder is the real fix.
 - **Old ComfyUI negative prompts stay hidden until re-extracted:** workflow-only ComfyUI
   images indexed before the fix keep their negative prompt under `Negative Prompt` in
   `image_metadata`. Clearing the metadata cache re-extracts them under `Negative`.

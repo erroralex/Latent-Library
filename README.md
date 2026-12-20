@@ -81,7 +81,7 @@ Designed for the privacy-conscious artist, this application operates on a strict
 
 * **Standalone Desktop App:** A `.zip` to unpack (Windows), an `.AppImage` (Linux), or a `.dmg` (macOS). No installer required.
 * **Bundled Runtime:** Includes a self-contained Java 21 environment. No system-wide Java installation is required.
-* **Portable Data:** All data (database, thumbnails, settings) is stored in a local `data/` folder next to the executable (beside the `.AppImage` on Linux), making it easy to back up or move. On macOS the executable is inside the app, so the folder is `Latent Library.app/Contents/MacOS/data`.
+* **Portable Data:** All data (database, thumbnails, settings) is stored in a local `data/` folder next to the executable (beside the `.AppImage` on Linux), making it easy to back up or move. On macOS it sits beside `Latent Library.app`, so replacing the app keeps it. If that folder cannot be written, it is in `~/Library/Application Support` instead.
 * **100% Offline / No Telemetry:** There are no "cloud sync" features, analytics, or background API calls. Your prompts and generation data never leave your machine.
 * **Privacy Scrubbing:** Integrated **Scrubber View** allows you to sanitize images before sharing. It strips hidden generation metadata (Prompts, ComfyUI Workflows, Seed data) while preserving visual quality.
 
@@ -176,8 +176,10 @@ The application is built as a highly concurrent hybrid desktop app, combining a 
 ### 🔄 How to Update
 Latent Library is completely portable. To update to a new version without losing your collections, tags, or database:
 1. **Download** the latest release for your OS.
-2. **Replace** the old version with the new one. On macOS, first copy `data/` out of the app (see above), because replacing the app deletes it, and copy it back afterwards. On Windows, delete everything in the app folder except `data/`, then unpack the new zip into it.
+2. **Replace** the old version with the new one. On Windows, delete everything in the app folder except `data/`, then unpack the new zip into it.
 3. **Keep your `data/` folder intact.** As long as it sits where it did (next to `Latent Library.exe` on Windows), your existing library loads automatically.
+
+**macOS, coming from 1.3.0 or older:** your library is inside the old app. Before you replace it, right-click the app, choose **Show Package Contents**, and copy `Contents/MacOS/data` to the folder that holds the app (usually `Applications`).
 
 **Coming from the single `.exe` (1.3.0 or older):** unpack the zip into a new folder and move the `data/` folder that sat beside the old `.exe` into it, beside `Latent Library.exe`, before you start the app.
 

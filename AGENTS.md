@@ -24,6 +24,7 @@
   never the schema). Keep each repair a no-op on a sound database.
 - **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
 - **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
+  On macOS it uses `macDataRoot()` (`electron/data-dir.js`), never a folder inside the bundle.
 - **`isWebLink()` / `isAppUrl()`** (`electron/links.js`): check any URL before it is opened
   externally or loaded in the window.
 - **`APP_DATA_DIR`** (`logback-spring.xml`): base for any log path inside the data directory.

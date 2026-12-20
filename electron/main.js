@@ -13,6 +13,7 @@ const {spawn} = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const {isWebLink, isAppUrl} = require('./links');
+const {macDataRoot} = require('./data-dir');
 const {removeStaleFile, stopProcess, jvmArgs, pinJarTimestamps} = require('./backend-process');
 
 // AppImages self-mount to a read-only, ephemeral FUSE mountpoint (e.g.
@@ -20,9 +21,13 @@ const {removeStaleFile, stopProcess, jvmArgs, pinJarTimestamps} = require('./bac
 // mount rather than at the real file on disk. APPIMAGE is set by the AppImage
 // runtime to the actual .AppImage path, so it is checked before falling back to
 // app.getPath('exe'), which on Windows (unzipped folder) is the right place.
+// On macOS the exe is inside the app bundle; see data-dir.js.
 function resolveAppDataDir() {
     if (process.env.APPIMAGE) {
         return path.dirname(process.env.APPIMAGE);
+    }
+    if (process.platform === 'darwin' && app.isPackaged) {
+        return macDataRoot({exePath: app.getPath('exe'), userData: app.getPath('userData')});
     }
     return path.dirname(app.getPath('exe'));
 }

@@ -12,7 +12,7 @@
   "scripts": {
     "start": "electron .",
     "runtime": "node scripts/build-runtime.js",
-    "test": "node --test links.test.js backend-process.test.js",
+    "test": "node --test links.test.js backend-process.test.js data-dir.test.js",
     "dist": "electron-builder"
   },
   "build": {
@@ -44,6 +44,7 @@
       "main.js",
       "preload.js",
       "links.js",
+      "data-dir.js",
       "backend-process.js",
       "splash.html",
       "package.json"
