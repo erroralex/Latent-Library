@@ -390,7 +390,7 @@ onMounted(() => {
 }
 
 .collection-card-ds {
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   max-width: 220px;
   margin: 0 auto;
 }
@@ -419,10 +419,10 @@ onMounted(() => {
   inset: 0;
   border-radius: var(--radius-md, 8px);
   overflow: hidden;
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   background: var(--color-surface-1, #14151B);
   box-shadow: var(--shadow-card, 0 8px 20px rgba(0, 0, 0, 0.4));
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .collection-card-ds:hover .stack-item {
@@ -439,13 +439,13 @@ onMounted(() => {
   width: 160px;
   height: 160px;
   background: var(--color-surface-1, #14151B);
-  border: 2px dashed var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width-strong, 2px) dashed var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
 }
 
 .field-label-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -454,18 +454,18 @@ onMounted(() => {
 
 .section-title-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   font-weight: 700;
   color: var(--color-text-primary, #F2F3F7);
 }
 
 .ds-input {
   background: var(--color-surface-2, #23252F) !important;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
   color: var(--color-text-primary, #F2F3F7) !important;
   border-radius: var(--radius-sm, 6px) !important;
   font-family: var(--font-sans, Inter, sans-serif) !important;
-  font-size: 13px !important;
+  font-size: var(--text-body-sm, 13px) !important;
 }
 
 .text-accent {

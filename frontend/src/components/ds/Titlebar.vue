@@ -49,7 +49,7 @@ const close = () => {
 </script>
 
 <template>
-  <header class="latent-titlebar">
+  <header class="latent-titlebar" data-tauri-drag-region="deep">
     <div class="brand-section">
       <img :src="latentMark" alt="Latent Logo" class="brand-icon" />
       <span class="brand-title">{{ title }}</span>
@@ -81,11 +81,11 @@ const close = () => {
   height: var(--titlebar-height, 52px);
   min-height: var(--titlebar-height, 52px);
   background: var(--color-bg-canvas, #0A0A0D);
-  border-bottom: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-bottom: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 var(--space-4, 16px);
   user-select: none;
   -webkit-app-region: drag;
   z-index: 1000;
@@ -94,7 +94,7 @@ const close = () => {
 .brand-section {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5, 10px);
 }
 
 .brand-icon {
@@ -106,7 +106,7 @@ const close = () => {
   font-family: var(--font-sans, Inter, sans-serif);
   font-size: var(--text-body-lg, 16px);
   font-weight: var(--weight-bold, 700);
-  background: var(--gradient-brand-text);
+  background: var(--gradient-brand-text, linear-gradient(90deg,#67E0D8,#AC93F8));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   letter-spacing: var(--tracking-tight, -0.01em);
@@ -124,7 +124,7 @@ const close = () => {
 .window-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1, 4px);
 }
 
 .win-btn {
@@ -138,7 +138,7 @@ const close = () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .win-btn:hover {
@@ -158,6 +158,6 @@ const close = () => {
 
 .win-btn.close:hover {
   background: var(--color-danger, #F2665B);
-  color: #FFFFFF;
+  color: var(--color-text-on-danger, #FFFFFF);
 }
 </style>

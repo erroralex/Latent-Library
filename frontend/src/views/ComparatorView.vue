@@ -129,7 +129,7 @@ const reset = () => {
         @dragleave="handleDragLeave($event, 'A')"
         @drop.prevent="handleDrop($event, 'A')"
       >
-        <input type="file" ref="fileInputA" class="hidden" accept="image/*" @change="handleFileSelect($event, 'A')" />
+        <input type="file" ref="fileInputA" aria-label="Choose image A" class="hidden" accept="image/*" @change="handleFileSelect($event, 'A')" />
 
         <div v-if="imageA" class="w-full h-full absolute top-0 left-0 p-3 pointer-events-none flex align-items-center justify-content-center">
           <img :src="imageA" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
@@ -151,7 +151,7 @@ const reset = () => {
         @dragleave="handleDragLeave($event, 'B')"
         @drop.prevent="handleDrop($event, 'B')"
       >
-        <input type="file" ref="fileInputB" class="hidden" accept="image/*" @change="handleFileSelect($event, 'B')" />
+        <input type="file" ref="fileInputB" aria-label="Choose image B" class="hidden" accept="image/*" @change="handleFileSelect($event, 'B')" />
 
         <div v-if="imageB" class="w-full h-full absolute top-0 left-0 p-3 pointer-events-none flex align-items-center justify-content-center">
           <img :src="imageB" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
@@ -175,11 +175,11 @@ const reset = () => {
   width: 300px;
   height: 300px;
   background: var(--color-surface-1, #14151B);
-  border: 2px dashed var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width-strong, 2px) dashed var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-lg, 12px);
   position: relative;
   z-index: 1;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .drop-zone-ds:hover, .drop-zone-active {

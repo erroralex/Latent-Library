@@ -290,11 +290,11 @@ onUnmounted(() => {
 
 .missing-badge-ds {
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   color: var(--color-warning, #F5B84E);
-  padding: 2px 8px;
+  padding: var(--space-0-5, 2px) var(--space-2, 8px);
   border-radius: var(--radius-sm, 6px);
 }
 

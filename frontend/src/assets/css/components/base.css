@@ -69,7 +69,7 @@ body {
 /* --- Shared View Header (title + subtitle used by top-level tool views) --- */
 .view-title-hero {
     font-family: var(--font-sans, Inter, sans-serif);
-    font-size: 28px;
+    font-size: var(--text-h1, 28px);
     font-weight: 800;
     letter-spacing: -0.02em;
     margin: 0;
@@ -81,7 +81,7 @@ body {
 
 .view-subtitle {
     font-family: var(--font-sans, Inter, sans-serif);
-    font-size: 14px;
+    font-size: var(--text-body, 14px);
     color: var(--color-text-secondary, #9294A3);
     margin: 0;
 }

@@ -141,14 +141,14 @@ const openFileLocation = async () => {
   width: 300px;
   min-width: 300px;
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-lg, 12px);
   box-shadow: var(--shadow-card, 0 1px 2px rgba(0,0,0,0.4));
 }
 
 .header-title-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 14px;
+  font-size: var(--text-body, 14px);
   font-weight: 700;
   background: var(--gradient-brand-text, linear-gradient(90deg, #67E0D8, #9B7EF5));
   -webkit-background-clip: text;
@@ -158,7 +158,7 @@ const openFileLocation = async () => {
 
 .folder-link-ds {
   color: var(--color-text-secondary, #9294A3);
-  transition: color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .folder-link-ds:hover {
@@ -168,26 +168,26 @@ const openFileLocation = async () => {
 .field-label-ds {
   display: block;
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-text-secondary, #9294A3);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1, 4px);
 }
 
 .ds-input {
   background: var(--color-surface-2, #23252F) !important;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
   color: var(--color-text-primary, #F2F3F7) !important;
   border-radius: var(--radius-sm, 6px) !important;
   font-family: var(--font-sans, Inter, sans-serif) !important;
-  font-size: 12px !important;
+  font-size: var(--text-label, 12px) !important;
 }
 
 .ds-box {
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
   color: var(--color-text-primary, #F2F3F7);
 }
@@ -210,14 +210,14 @@ const openFileLocation = async () => {
 
 .best-banner-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 6px 10px;
+  padding: var(--space-1-5, 6px) var(--space-2-5, 10px);
   border-radius: var(--radius-sm, 6px);
   background: var(--color-accent-primary-bg, rgba(79, 216, 208, 0.12));
   color: var(--color-accent-primary, #4FD8D0);
-  border: 1px solid var(--color-accent-primary, #4FD8D0);
+  border: var(--border-width, 1px) solid var(--color-accent-primary, #4FD8D0);
 }
 </style>

@@ -19,7 +19,7 @@
  * - Batch Processing: Supports multi-selection for bulk operations like adding to collections
  * or moving files to the trash.
  */
-import {onMounted, onUnmounted, ref, watch} from 'vue';
+import {onMounted, onUnmounted, ref, watch, computed} from 'vue';
 import {useBrowserStore} from '@/stores/browser';
 import {useRoute, useRouter} from 'vue-router';
 import api from '@/services/api';
@@ -347,6 +347,16 @@ watch(() => store.imageFocusRequested, (requested) => {
   }
 });
 
+// Over a single image the side panels float, so opening one does not move the image. The grid
+// makes room for them instead, or they would hide its outer columns.
+const floatingPanels = computed(() => store.viewMode !== 'gallery');
+
+// How much of each edge a floating panel covers, for the viewer's arrows. 380px is the panels' width.
+const coveredEdges = computed(() => ({
+  '--covered-left': floatingPanels.value && store.isTaggerOpen ? '380px' : '0px',
+  '--covered-right': floatingPanels.value && store.isSidebarOpen ? '380px' : '0px'
+}));
+
 </script>
 
 <template>
@@ -357,20 +367,23 @@ watch(() => store.imageFocusRequested, (requested) => {
 
       <Transition name="sidebar-slide-left">
         <div v-if="store.isTaggerOpen"
-             class="h-full shadow-8 z-5 relative flex-shrink-0">
+             class="h-full shadow-8 z-5 flex-shrink-0"
+             :class="floatingPanels ? 'absolute top-0 left-0' : 'relative'">
           <TaggerSidebar/>
         </div>
       </Transition>
 
       <div class="h-full transition-all duration-300 flex-grow-1"
-           ref="containerRef" tabindex="0" style="outline: none;">
+           ref="containerRef" tabindex="0" style="outline: none;"
+           :style="coveredEdges">
         <VirtualGallery v-if="store.viewMode === 'gallery'" ref="virtualGalleryRef" @contextmenu="onContextMenu"/>
         <SingleImageViewer v-else @contextmenu="onContextMenu"/>
       </div>
 
       <Transition name="sidebar-slide">
         <div v-if="store.isSidebarOpen"
-             class="h-full shadow-8 z-5 relative flex-shrink-0">
+             class="h-full shadow-8 z-5 flex-shrink-0"
+             :class="floatingPanels ? 'absolute top-0 right-0' : 'relative'">
           <MetadataSidebar/>
         </div>
       </Transition>
@@ -430,7 +443,7 @@ watch(() => store.imageFocusRequested, (requested) => {
 
 .glass-input {
   background: var(--color-surface-2, #23252F) !important;
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
   color: var(--color-text-primary, #F2F3F7) !important;
 }
 

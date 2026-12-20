@@ -331,23 +331,23 @@ const cancelEdit = () => {
 
       <div v-else class="flex flex-column gap-3">
         <div>
-          <label class="block text-xs font-bold text-blue-400 mb-2">User Notes</label>
-          <Textarea v-model="editForm.userNotes" rows="4" class="w-full glass-input" placeholder="Add your personal notes here..."/>
+          <label for="edit-user-notes" class="block text-xs font-bold text-blue-400 mb-2">User Notes</label>
+          <Textarea id="edit-user-notes" v-model="editForm.userNotes" rows="4" class="w-full glass-input" placeholder="Add your personal notes here..."/>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-500 mb-2">Custom Prompt Override</label>
-          <Textarea v-model="editForm.customPrompt" rows="6" class="w-full glass-input" placeholder="Override the extracted prompt..."/>
+          <label for="edit-custom-prompt" class="block text-xs font-bold text-500 mb-2">Custom Prompt Override</label>
+          <Textarea id="edit-custom-prompt" v-model="editForm.customPrompt" rows="6" class="w-full glass-input" placeholder="Override the extracted prompt..."/>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-red-400 mb-2">Custom Negative Prompt Override</label>
-          <Textarea v-model="editForm.customNegativePrompt" rows="4" class="w-full glass-input" placeholder="Override the extracted negative prompt..."/>
+          <label for="edit-negative-prompt" class="block text-xs font-bold text-red-400 mb-2">Custom Negative Prompt Override</label>
+          <Textarea id="edit-negative-prompt" v-model="editForm.customNegativePrompt" rows="4" class="w-full glass-input" placeholder="Override the extracted negative prompt..."/>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-500 mb-2">Custom Model Override</label>
-          <InputText v-model="editForm.customModel" class="w-full glass-input" placeholder="Override model name..."/>
+          <label for="edit-custom-model" class="block text-xs font-bold text-500 mb-2">Custom Model Override</label>
+          <InputText id="edit-custom-model" v-model="editForm.customModel" class="w-full glass-input" placeholder="Override model name..."/>
         </div>
       </div>
     </div>
@@ -374,13 +374,13 @@ const cancelEdit = () => {
 <style scoped>
 .metadata-sidebar-glass {
   background: var(--color-surface-1, #14151B);
-  border-left: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-left: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
 }
 
 .glass-box {
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
 }
 
@@ -389,13 +389,13 @@ const cancelEdit = () => {
   align-items: center;
   background: var(--color-surface-2, #23252F) !important;
   color: var(--color-accent-secondary, #9B7EF5) !important;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.08)) !important;
   border-radius: var(--radius-sm, 6px) !important;
   font-family: var(--font-mono, "JetBrains Mono", monospace) !important;
-  font-size: 11px !important;
-  padding: 4px 10px !important;
+  font-size: var(--text-caption, 11px) !important;
+  padding: var(--space-1, 4px) var(--space-2-5, 10px) !important;
   word-break: break-all;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .lora-chip:hover {
@@ -408,8 +408,8 @@ const cancelEdit = () => {
 .ai-tag-chip {
   background: var(--color-accent-primary-bg, rgba(79, 216, 208, 0.12)) !important;
   color: var(--color-accent-primary, #4FD8D0) !important;
-  border: 1px solid rgba(79, 216, 208, 0.25) !important;
-  border-radius: 999px !important;
+  border: var(--border-width, 1px) solid rgba(79, 216, 208, 0.25) !important;
+  border-radius: var(--radius-full, 999px) !important;
 }
 
 :deep(.ai-tag-chip.p-chip:hover),
@@ -449,12 +449,12 @@ const cancelEdit = () => {
 
 .raw-meta-pre {
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
-  padding: 16px;
+  padding: var(--space-4, 16px);
   color: var(--color-text-primary, #F2F3F7);
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 12px;
+  font-size: var(--text-label, 12px);
   line-height: 1.5;
   max-height: 60vh;
   overflow-y: auto;

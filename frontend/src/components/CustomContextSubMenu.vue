@@ -86,17 +86,17 @@ const execute = (item) => {
 .menu-separator {
   height: 1px;
   background: var(--color-border-subtle, rgba(255, 255, 255, 0.06));
-  margin: 4px 0;
+  margin: var(--space-1, 4px) 0;
 }
 
 .menu-item {
-  padding: 8px 12px;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
   border-radius: var(--radius-sm, 6px);
   color: var(--color-text-primary, #F2F3F7);
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   cursor: pointer;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   display: flex;
   align-items: center;
   position: relative;
@@ -120,25 +120,25 @@ const execute = (item) => {
 }
 
 .menu-icon {
-  margin-right: 10px;
+  margin-right: var(--space-2-5, 10px);
   color: var(--color-text-primary, #F2F3F7);
   width: 16px;
   flex-shrink: 0;
-  transition: color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .menu-label {
   flex-grow: 1;
   font-weight: 500;
   color: var(--color-text-primary, #F2F3F7);
-  transition: color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .submenu-arrow {
-  font-size: 12px;
-  margin-left: 10px;
+  font-size: var(--text-label, 12px);
+  margin-left: var(--space-2-5, 10px);
   color: var(--color-text-secondary, #9294A3);
-  transition: color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .menu-item:hover > .menu-item-content > .menu-icon,
@@ -151,7 +151,7 @@ const execute = (item) => {
   position: absolute;
   top: -4px;
   left: 100%;
-  padding-left: 4px;
+  padding-left: var(--space-1, 4px);
   z-index: 1000;
   color: var(--color-text-primary, #F2F3F7);
 }
@@ -166,7 +166,7 @@ const execute = (item) => {
   left: auto;
   right: 100%;
   padding-left: 0;
-  padding-right: 4px;
+  padding-right: var(--space-1, 4px);
 }
 
 </style>

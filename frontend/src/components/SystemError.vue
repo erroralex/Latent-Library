@@ -42,7 +42,7 @@ const reload = () => {
 
 .error-card {
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-strong, rgba(255, 255, 255, 0.18));
+  border: var(--border-width, 1px) solid var(--color-border-strong, rgba(255, 255, 255, 0.18));
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
 }
 

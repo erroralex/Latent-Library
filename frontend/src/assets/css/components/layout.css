@@ -11,10 +11,10 @@
 /* Matches the .p-inputtext treatment in primevue-overrides.css. */
 .glass-input {
     background: var(--color-surface-2, #23252F) !important;
-    border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
+    border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
     color: var(--color-text-primary, #F2F3F7) !important;
-    transition: border-color var(--duration-fast, 120ms) var(--ease-standard),
-                box-shadow var(--duration-fast, 120ms) var(--ease-standard);
+    transition: border-color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)),
+                box-shadow var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .glass-input:enabled:focus {
@@ -27,7 +27,7 @@
 /* Mirrors the ds/LDialog.vue container so both dialog styles read as one system. */
 .glass-dialog {
     background: var(--color-surface-1, #14151B) !important;
-    border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
+    border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
     box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0, 0, 0, 0.65)) !important;
     color: var(--color-text-primary, #F2F3F7) !important;
 }
@@ -61,7 +61,7 @@
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
     background: var(--color-border-default, rgba(255, 255, 255, 0.10));
-    border-radius: 4px;
+    border-radius: var(--radius-xs, 4px);
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
@@ -72,7 +72,7 @@
 .collection-chip {
     background: var(--color-accent-primary-bg, rgba(79, 216, 208, 0.12)) !important;
     color: var(--color-accent-primary, #4FD8D0) !important;
-    border: 1px solid rgba(79, 216, 208, 0.35) !important;
+    border: var(--border-width, 1px) solid rgba(79, 216, 208, 0.35) !important;
 }
 
 .lora-chip {
@@ -80,14 +80,14 @@
     align-items: center;
     background: var(--color-surface-2, #23252F) !important;
     color: var(--color-accent-secondary, #9B7EF5) !important;
-    border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.08)) !important;
+    border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.08)) !important;
     border-radius: var(--radius-sm, 6px) !important;
     font-family: var(--font-mono, "JetBrains Mono", monospace) !important;
-    font-size: 11px !important;
-    padding: 4px 10px !important;
+    font-size: var(--text-caption, 11px) !important;
+    padding: var(--space-1, 4px) var(--space-2-5, 10px) !important;
     word-break: break-all;
     cursor: pointer !important;
-    transition: all var(--duration-fast, 120ms) var(--ease-standard);
+    transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 

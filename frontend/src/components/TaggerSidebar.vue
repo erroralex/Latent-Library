@@ -131,7 +131,7 @@ onUnmounted(() => {
           <span class="section-label-ds">Confidence Threshold</span>
           <span class="value-badge-ds">{{ threshold }}%</span>
         </div>
-        <LSlider v-model="threshold" :min="10" :max="90" />
+        <LSlider v-model="threshold" :min="10" :max="90" aria-label="Confidence threshold" />
       </div>
 
       <div class="flex flex-column gap-3">
@@ -173,7 +173,7 @@ onUnmounted(() => {
 <style scoped>
 .tagger-sidebar-ds {
   background: var(--color-surface-1, #14151B);
-  border-left: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-left: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
 }
 
@@ -193,7 +193,7 @@ onUnmounted(() => {
   height: 80px;
   border-radius: var(--radius-lg, 12px);
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -209,7 +209,7 @@ onUnmounted(() => {
 
 .section-label-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -218,14 +218,14 @@ onUnmounted(() => {
 
 .value-badge-ds {
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 12px;
+  font-size: var(--text-label, 12px);
   color: var(--color-accent-primary, #4FD8D0);
   font-weight: 600;
 }
 
 .ds-card {
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
 }
 
@@ -233,14 +233,14 @@ onUnmounted(() => {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm, 6px);
-  border: 1px solid transparent;
+  border: var(--border-width, 1px) solid transparent;
   background: transparent;
   color: var(--color-text-secondary, #9294A3);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .icon-btn-ds:hover {

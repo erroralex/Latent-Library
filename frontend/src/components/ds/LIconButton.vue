@@ -47,7 +47,7 @@ const handleClick = (e) => {
   border-radius: var(--radius-md, 8px);
   cursor: pointer;
   user-select: none;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   outline: none;
   background: transparent;
   color: var(--color-text-secondary, #9294A3);
@@ -68,7 +68,7 @@ const handleClick = (e) => {
 
 .l-icon-button.secondary {
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
 }
 .l-icon-button.secondary:hover:not(:disabled) {
   background: var(--color-surface-2, #23252F);
@@ -78,7 +78,7 @@ const handleClick = (e) => {
 }
 
 .l-icon-button.ghost {
-  border: 1px solid transparent;
+  border: var(--border-width, 1px) solid transparent;
 }
 .l-icon-button.ghost:hover:not(:disabled) {
   background: var(--color-surface-2, #23252F);

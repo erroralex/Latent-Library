@@ -43,9 +43,9 @@ const selectOption = (val) => {
   align-items: center;
   padding: 3px;
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-full, 999px);
-  gap: 2px;
+  gap: var(--space-0-5, 2px);
 }
 
 .seg-option {
@@ -57,20 +57,20 @@ const selectOption = (val) => {
   border-radius: var(--radius-full, 999px);
   cursor: pointer;
   user-select: none;
-  transition: all var(--duration-base, 180ms) var(--ease-standard);
+  transition: all var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   white-space: nowrap;
 }
 
 .segmented-control.sm .seg-option {
   height: 24px;
-  padding: 0 10px;
-  font-size: 11px;
+  padding: 0 var(--space-2-5, 10px);
+  font-size: var(--text-caption, 11px);
 }
 
 .segmented-control.md .seg-option {
   height: 30px;
-  padding: 0 14px;
-  font-size: 12px;
+  padding: 0 var(--space-3-5, 14px);
+  font-size: var(--text-label, 12px);
 }
 
 .seg-option.active {

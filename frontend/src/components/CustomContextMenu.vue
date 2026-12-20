@@ -97,13 +97,13 @@ defineExpose({show, hide});
   z-index: 999999 !important;
   min-width: 200px;
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-md, 8px);
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
-  padding: 4px;
+  padding: var(--space-1, 4px);
   color: var(--color-text-primary, #F2F3F7);
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   overflow: visible;
   user-select: none;
 }

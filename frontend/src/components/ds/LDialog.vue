@@ -78,12 +78,12 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   z-index: 2000;
-  padding: 20px;
+  padding: var(--space-5, 20px);
 }
 
 .l-dialog-container {
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-xl, 16px);
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
   max-width: 90vw;
@@ -97,8 +97,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  padding: var(--space-4, 16px) var(--space-5, 20px);
+  border-bottom: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .l-dialog-title {
@@ -120,7 +120,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .close-btn:hover {
@@ -129,25 +129,25 @@ onUnmounted(() => {
 }
 
 .l-dialog-body {
-  padding: 20px;
+  padding: var(--space-5, 20px);
   overflow-y: auto;
   flex-grow: 1;
 }
 
 .l-dialog-footer {
-  padding: 14px 20px;
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  padding: var(--space-3-5, 14px) var(--space-5, 20px);
+  border-top: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: var(--space-2-5, 10px);
   background: rgba(0, 0, 0, 0.15);
 }
 
 /* Transition */
 .ds-modal-enter-active,
 .ds-modal-leave-active {
-  transition: opacity var(--duration-base, 180ms) var(--ease-standard);
+  transition: opacity var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 .ds-modal-enter-from,
 .ds-modal-leave-to {

@@ -202,6 +202,15 @@ const pinNewFolder = async () => {
   }
 };
 
+// The menu belongs to the whole row, also its padding and arrow, which are outside the
+// slot that knows the node. Hand the click on to that slot.
+const onTreeContextMenu = (event) => {
+  const row = event.target.closest('.p-treenode-content')?.querySelector('.tree-node-row');
+  if (!row) return;
+  event.preventDefault();
+  row.dispatchEvent(new MouseEvent('contextmenu', event));
+};
+
 const onCustomContextMenu = (event, node) => {
   if (!node || node.type === 'separator' || node.type === 'root') return;
 
@@ -281,7 +290,7 @@ onMounted(loadTree);
     </div>
 
     <!-- Tree Content -->
-    <div class="flex-grow-1 overflow-y-auto custom-scrollbar p-1">
+    <div class="flex-grow-1 overflow-y-auto custom-scrollbar p-1" @contextmenu="onTreeContextMenu">
       <Tree
         :value="nodes"
         selectionMode="single"
@@ -324,12 +333,12 @@ onMounted(loadTree);
 
 
 .tree-header {
-  border-bottom: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-bottom: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .tree-header-title {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -340,14 +349,14 @@ onMounted(loadTree);
   width: 26px;
   height: 26px;
   border-radius: var(--radius-sm, 6px);
-  border: 1px solid transparent;
+  border: var(--border-width, 1px) solid transparent;
   background: transparent;
   color: var(--color-text-secondary, #9294A3);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .icon-btn-ds:hover {
@@ -359,13 +368,13 @@ onMounted(loadTree);
 .separator-line {
   height: 1px;
   background: var(--color-border-subtle, rgba(255, 255, 255, 0.06));
-  margin: 6px 0;
+  margin: var(--space-1-5, 6px) 0;
   width: 100%;
 }
 
 .tree-node-row {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 12px;
+  font-size: var(--text-label, 12px);
   color: var(--color-text-primary, #F2F3F7);
 }
 
@@ -376,13 +385,13 @@ onMounted(loadTree);
 }
 
 :deep(.p-treenode) {
-  padding: 2px 0 !important;
+  padding: var(--space-0-5, 2px) 0 !important;
 }
 
 :deep(.p-treenode-content) {
-  padding: 6px 8px !important;
+  padding: var(--space-1-5, 6px) var(--space-2, 8px) !important;
   border-radius: var(--radius-md, 8px) !important;
-  transition: background var(--duration-fast, 120ms) var(--ease-standard) !important;
+  transition: background var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)) !important;
 }
 
 :deep(.p-treenode-content:hover) {
@@ -394,10 +403,8 @@ onMounted(loadTree);
   color: var(--color-accent-primary, #4FD8D0) !important;
 }
 
-:deep(.p-treenode-icon) {
-  margin-right: 6px !important;
-  color: var(--color-text-primary, #F2F3F7) !important;
-  font-size: 13px !important;
+.tree-node-icon {
+  margin-right: var(--space-1-5, 6px);
 }
 
 </style>

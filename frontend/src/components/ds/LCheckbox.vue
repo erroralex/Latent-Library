@@ -47,11 +47,11 @@ const handleChange = (e) => {
 .l-checkbox-label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2, 8px);
   cursor: pointer;
   user-select: none;
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   color: var(--color-text-primary, #F2F3F7);
 }
 
@@ -67,12 +67,12 @@ const handleChange = (e) => {
   height: 18px;
   border-radius: var(--radius-sm, 6px);
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--color-text-on-accent, #06101A);
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   flex-shrink: 0;
 }
 

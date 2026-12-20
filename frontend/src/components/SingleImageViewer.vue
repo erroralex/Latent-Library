@@ -217,12 +217,14 @@ onUnmounted(() => {
       <div v-if="!mainImageUrl" class="text-white text-xl z-2">No image selected</div>
 
       <div
-          class="absolute left-0 top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
+          style="left: var(--covered-left, 0px)"
+          class="absolute top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
           @click="store.navigate(-1)">
         <ChevronLeft :size="36" class="nav-arrow-icon" />
       </div>
       <div
-          class="absolute right-0 top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
+          style="right: var(--covered-right, 0px)"
+          class="absolute top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
           @click="store.navigate(1)">
         <ChevronRight :size="36" class="nav-arrow-icon" />
       </div>
@@ -239,7 +241,7 @@ onUnmounted(() => {
 
 .nav-arrow-btn {
   background: transparent;
-  transition: background var(--duration-fast, 120ms) var(--ease-standard);
+  transition: background var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .nav-arrow-btn:hover {
@@ -248,7 +250,7 @@ onUnmounted(() => {
 
 .nav-arrow-icon {
   color: var(--color-text-tertiary, #6F7180);
-  transition: color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .nav-arrow-btn:hover .nav-arrow-icon {

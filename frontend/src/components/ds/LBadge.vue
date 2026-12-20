@@ -23,23 +23,23 @@ const props = defineProps({
 .l-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1, 4px);
   border-radius: var(--radius-full, 999px);
   font-family: var(--font-sans, Inter, sans-serif);
   font-weight: 600;
   letter-spacing: 0.02em;
   white-space: nowrap;
   user-select: none;
-  border: 1px solid transparent;
+  border: var(--border-width, 1px) solid transparent;
 }
 
 .l-badge.sm {
-  padding: 1px 6px;
+  padding: 1px var(--space-1-5, 6px);
   font-size: 10px;
 }
 .l-badge.md {
-  padding: 2px 8px;
-  font-size: 11px;
+  padding: var(--space-0-5, 2px) var(--space-2, 8px);
+  font-size: var(--text-caption, 11px);
 }
 
 .l-badge.accent {

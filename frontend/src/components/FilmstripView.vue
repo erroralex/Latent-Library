@@ -134,18 +134,18 @@ onUnmounted(() => {
 <style scoped>
 .filmstrip-glass {
   background: var(--color-surface-1, #14151B);
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-top: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
 }
 
 .filmstrip-item {
   opacity: 0.65;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   background: var(--color-surface-2, #23252F);
   position: relative;
   z-index: 0;
   border-radius: var(--radius-md, 8px);
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .filmstrip-item:hover {
