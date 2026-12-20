@@ -11,6 +11,7 @@
   },
   "scripts": {
     "start": "electron .",
+    "test": "node --test links.test.js backend-process.test.js",
     "dist": "electron-builder"
   },
   "build": {
@@ -41,6 +42,8 @@
     "files": [
       "main.js",
       "preload.js",
+      "links.js",
+      "backend-process.js",
       "splash.html",
       "package.json"
     ],

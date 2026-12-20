@@ -55,3 +55,20 @@ jobs:
       - name: Build
         working-directory: ./frontend
         run: npm run build
+
+  electron:
+    name: Electron tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # The tests use Node only, so nothing is installed.
+      - name: Test
+        working-directory: ./electron
+        run: npm test
