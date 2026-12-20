@@ -15,7 +15,7 @@ final class MemoryBudget {
     private final Semaphore free;
 
     MemoryBudget(long limitBytes) {
-        this.limit = (int) Math.clamp(limitBytes / MEGABYTE, 1, Integer.MAX_VALUE);
+        this.limit = Math.clamp(limitBytes / MEGABYTE, 1, Integer.MAX_VALUE);
         this.free = new Semaphore(limit, true);
     }
 

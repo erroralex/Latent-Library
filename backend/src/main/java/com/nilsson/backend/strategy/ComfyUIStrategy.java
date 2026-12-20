@@ -51,14 +51,53 @@ public class ComfyUIStrategy implements MetadataStrategy {
         this.userDataManager = null;
     }
 
+    private static final String CLASS_TYPE = "class_type";
+    private static final String INPUTS = "inputs";
+    private static final String WIDGETS_VALUES = "widgets_values";
+    private static final String WIDGET = "widget";
+    private static final String VALUE = "value";
+    private static final String VALUE_CAPITALIZED = "Value";
+    private static final String TITLE = "title";
+    private static final String META = "_meta";
+    private static final String EXTRA = "extra";
+    private static final String STRING = "string";
+    private static final String CONCAT = "concat";
+    private static final String PROMPT = "prompt";
+    private static final String NEGATIVE = "negative";
+    private static final String STEPS = "steps";
+    private static final String SAMPLER = "sampler";
+    private static final String SAMPLER_NAME = "sampler_name";
+    private static final String SCHEDULER = "scheduler";
+    private static final String NOISE_SEED = "noise_seed";
+    private static final String GUIDANCE = "guidance";
+    private static final String STRENGTH = "strength";
+    private static final String LORA_STACK = "lora_stack";
+    private static final String CLOWNSHARK = "clownshark";
+    private static final String DETAILER = "detailer";
+    private static final String UPSCALE = "upscale";
+    private static final String PREVIEW = "preview";
+
+    private static final String KEY_PROMPT = "Prompt";
+    private static final String KEY_NEGATIVE = "Negative";
+    private static final String KEY_STEPS = "Steps";
+    private static final String KEY_SAMPLER = "Sampler";
+    private static final String KEY_SCHEDULER = "Scheduler";
+    private static final String KEY_LORAS = "Loras";
+    private static final String API_GRAPH_ANALYZED = "_api_graph_analyzed";
+    private static final String LOCK_CORE_PARAMS = "_lock_core_params";
+    private static final String ACTIVE_SAMPLER_ID = "_active_sampler_id";
+
+    /** Inputs tried in turn on a node that passes conditioning or text on; "" matches any. */
+    private static final List<String> RELAY_INPUTS = List.of("conditioning", "average", STRING, "text", "");
+
     private static final Set<String> VALID_EXTENSIONS = Set.of(
             ".safetensors", ".ckpt", ".gguf", ".pt", ".pth", ".bin"
     );
 
     private static final Set<String> IGNORED_FILENAME_PATTERNS = Set.of(
-            "upscale", "esrgan", "controlnet", "ipadapter", "faceid", "adapter",
-            "clip", "vae", "preview", "t5", "encoder", "refiner",
-            "bbox", "yolo", "ultralytics", "mediapipe", "segs", "detailer", "mask", "inpaint"
+            UPSCALE, "esrgan", "controlnet", "ipadapter", "faceid", "adapter",
+            "clip", "vae", PREVIEW, "t5", "encoder", "refiner",
+            "bbox", "yolo", "ultralytics", "mediapipe", "segs", DETAILER, "mask", "inpaint"
     );
 
     private static final Set<String> ALLOWED_MODEL_NODE_TYPES = Set.of(
@@ -66,13 +105,13 @@ public class ComfyUIStrategy implements MetadataStrategy {
     );
 
     private static final Set<String> IGNORED_MODEL_NODE_TYPES = Set.of(
-            "preprocessor", "detailer", "output", "save image", "preview image",
-            "save", "preview", "detector", "mask"
+            "preprocessor", DETAILER, "output", "save image", "preview image",
+            "save", PREVIEW, "detector", "mask"
     );
 
     private static final Set<String> SAMPLER_KEYWORDS = Set.of(
             "euler", "heun", "dpm", "lms", "ddim", "uni_pc", "lcm",
-            "multistep", "singlestep", "clownshark"
+            "multistep", "singlestep", CLOWNSHARK
     );
 
     private static final Set<String> SCHEDULER_KEYWORDS = Set.of(
@@ -96,7 +135,7 @@ public class ComfyUIStrategy implements MetadataStrategy {
 
     private static final Set<String> OUTPUT_NODE_TYPES = Set.of(
             "save image", "preview image", "saveimage", "previewimage",
-            "video save", "save", "preview", "image save"
+            "video save", "save", PREVIEW, "image save"
     );
 
     /** Longest chain of links that is followed. */
@@ -113,27 +152,29 @@ public class ComfyUIStrategy implements MetadataStrategy {
         try {
             if (key.equalsIgnoreCase("nodes") && value.isArray()) {
                 processNodes(value, parentNode.get("links"), results);
-                if (parentNode.has("extra") && parentNode.get("extra").has("seed_widgets")) {
-                    processGlobalSeedMap(parentNode.get("extra").get("seed_widgets"), value, results);
+                if (parentNode.has(EXTRA) && parentNode.get(EXTRA).has("seed_widgets")) {
+                    processGlobalSeedMap(parentNode.get(EXTRA).get("seed_widgets"), value, results);
                 }
             } else if (key.equals("api_nodes") && value.isObject()) {
-                processApiWorkflow(value, results);
-                results.put("_api_graph_analyzed", "true");
-                results.put("_lock_core_params", "true");
-            } else if (isNodeId(key) && value.has("class_type") && value.has("inputs")) {
-                if (!results.containsKey("_api_graph_analyzed")) {
-                    processApiWorkflow(parentNode, results);
-                    results.put("_api_graph_analyzed", "true");
-                    results.put("_lock_core_params", "true");
+                analyzeApiGraph(value, results);
+            } else if (isNodeId(key) && value.has(CLASS_TYPE) && value.has(INPUTS)) {
+                if (!results.containsKey(API_GRAPH_ANALYZED)) {
+                    analyzeApiGraph(parentNode, results);
                 }
-            } else if (key.equalsIgnoreCase("inputs") && value.isObject()) {
-                boolean skipCoreParams = results.containsKey("_api_graph_analyzed");
+            } else if (key.equalsIgnoreCase(INPUTS) && value.isObject()) {
+                boolean skipCoreParams = results.containsKey(API_GRAPH_ANALYZED);
                 processInputsBlock(value, parentNode, results, skipCoreParams);
             }
         } catch (Exception e) {
             log.error("Internal strategy error during ComfyUI graph navigation for key: {}", key, e);
             throw new ApplicationException("System failed to navigate ComfyUI generation graph.", e);
         }
+    }
+
+    private void analyzeApiGraph(JsonNode root, Map<String, String> results) {
+        processApiWorkflow(root, results);
+        results.put(API_GRAPH_ANALYZED, "true");
+        results.put(LOCK_CORE_PARAMS, "true");
     }
 
     private boolean isNodeId(String key) {
@@ -163,386 +204,483 @@ public class ComfyUIStrategy implements MetadataStrategy {
         }
     }
 
+    /** The nodes of a UI workflow by id, and for each link id the node it starts at. */
+    private record Graph(Map<Integer, JsonNode> nodes, Map<Integer, Integer> links) {
+
+        /** The node that feeds this input, or null if it is not linked to a known node. */
+        JsonNode source(JsonNode input) {
+            if (!input.has("link") || input.get("link").isNull()) return null;
+            int linkId = input.get("link").asInt();
+            return links.containsKey(linkId) ? nodes.get(links.get(linkId)) : null;
+        }
+    }
+
+    /** The sampler taken to have made the image, and its step count. */
+    private record Sampler(JsonNode node, long steps) {
+        static final Sampler NONE = new Sampler(null, -1);
+    }
+
+    /** What one pass over an API graph found. */
+    private record ApiScan(Sampler sampler, double fluxGuidance, String directScheduler) {
+    }
+
     private void processApiWorkflow(JsonNode root, Map<String, String> results) {
-        JsonNode bestSampler = null;
-        long maxSteps = -1;
+        ApiScan scan = scanApiNodes(root, results);
+        JsonNode bestSampler = scan.sampler().node();
+        if (bestSampler == null) return;
+
+        results.put(KEY_STEPS, String.valueOf(scan.sampler().steps()));
+
+        long seed = resolveApiSeed(bestSampler, root);
+        if (seed > -1) results.put("Seed", String.valueOf(seed));
+
+        putCfg(results, resolveApiCfg(bestSampler, root), scan.fluxGuidance());
+
+        String sampler = resolveApiSampler(bestSampler, root);
+        String scheduler = resolveApiScheduler(bestSampler, root);
+        if (scheduler == null) scheduler = scan.directScheduler();
+        putSamplerAndScheduler(results, sampler, scheduler);
+    }
+
+    private ApiScan scanApiNodes(JsonNode root, Map<String, String> results) {
+        Sampler best = Sampler.NONE;
         double fluxGuidance = -1;
-        String directSchedulerFound = null;
+        String directScheduler = null;
 
         Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
         while (fields.hasNext()) {
-            Map.Entry<String, JsonNode> entry = fields.next();
-            JsonNode node = entry.getValue();
+            JsonNode node = fields.next().getValue();
             String type = getNodeType(node).toLowerCase();
 
-            if (node.has("inputs")) {
-                processInputsBlock(node.get("inputs"), node, results, false);
-                double g = resolveFloatParamRecursive(node, "guidance", root);
-                if (g > -1) fluxGuidance = g;
-                if (type.contains("power lora loader")) {
-                    extractPowerLoras(node.get("inputs"), results);
-                }
-            }
+            double guidance = readApiInputs(node, type, root, results);
+            if (guidance > -1) fluxGuidance = guidance;
 
-            if (type.contains("scheduler") && node.has("inputs")) {
-                JsonNode schedVal = node.get("inputs").get("scheduler");
-                if (schedVal != null && schedVal.isTextual()) {
-                    directSchedulerFound = schedVal.asText();
-                }
-            }
+            String scheduler = schedulerOfNode(node, type);
+            if (scheduler != null) directScheduler = scheduler;
 
-            long steps = -1;
-            if (type.contains("samplercustom")) {
-                JsonNode sigmasNode = getLinkedNodeApi(node, "sigmas", root);
-                if (sigmasNode != null) {
-                    steps = resolveNumericParamRecursive(sigmasNode, "steps", root);
-                }
-            } else if (type.contains("sampler") && !type.contains("detailer") && !type.contains("upscale")) {
-                steps = resolveNumericParamRecursive(node, "steps", root);
-            }
-
-            if (steps > maxSteps) {
-                maxSteps = steps;
-                bestSampler = node;
-            }
+            long steps = apiSamplerSteps(node, type, root);
+            if (steps > best.steps()) best = new Sampler(node, steps);
         }
+        return new ApiScan(best, fluxGuidance, directScheduler);
+    }
 
-        if (bestSampler == null) return;
+    /** Reads the node's own inputs and returns its guidance, or -1. */
+    private double readApiInputs(JsonNode node, String type, JsonNode root, Map<String, String> results) {
+        if (!node.has(INPUTS)) return -1;
+        processInputsBlock(node.get(INPUTS), node, results, false);
+        double guidance = resolveFloatParamRecursive(node, GUIDANCE, root);
+        if (type.contains("power lora loader")) {
+            extractPowerLoras(node.get(INPUTS), results);
+        }
+        return guidance;
+    }
 
-        results.put("Steps", String.valueOf(maxSteps));
+    private String schedulerOfNode(JsonNode node, String type) {
+        if (!type.contains(SCHEDULER) || !node.has(INPUTS)) return null;
+        JsonNode value = node.get(INPUTS).get(SCHEDULER);
+        return value != null && value.isTextual() ? value.asText() : null;
+    }
 
-        long seed = resolveNumericParamRecursive(bestSampler, "seed", root);
-        if (seed == -1) seed = resolveNumericParamRecursive(bestSampler, "noise_seed", root);
+    private long apiSamplerSteps(JsonNode node, String type, JsonNode root) {
+        if (type.contains("samplercustom")) {
+            JsonNode sigmasNode = getLinkedNodeApi(node, "sigmas", root);
+            return sigmasNode == null ? -1 : resolveNumericParamRecursive(sigmasNode, STEPS, root);
+        }
+        if (type.contains(SAMPLER) && !type.contains(DETAILER) && !type.contains(UPSCALE)) {
+            return resolveNumericParamRecursive(node, STEPS, root);
+        }
+        return -1;
+    }
+
+    private long resolveApiSeed(JsonNode sampler, JsonNode root) {
+        long seed = resolveNumericParamRecursive(sampler, "seed", root);
+        if (seed == -1) seed = resolveNumericParamRecursive(sampler, NOISE_SEED, root);
         if (seed == -1) {
-            JsonNode noiseNode = getLinkedNodeApi(bestSampler, "noise", root);
-            if (noiseNode != null) seed = resolveNumericParamRecursive(noiseNode, "noise_seed", root);
+            JsonNode noiseNode = getLinkedNodeApi(sampler, "noise", root);
+            if (noiseNode != null) seed = resolveNumericParamRecursive(noiseNode, NOISE_SEED, root);
         }
-        if (seed > -1) results.put("Seed", String.valueOf(seed));
+        return seed;
+    }
 
-        double cfg = resolveFloatParamRecursive(bestSampler, "cfg", root);
+    private double resolveApiCfg(JsonNode sampler, JsonNode root) {
+        double cfg = resolveFloatParamRecursive(sampler, "cfg", root);
         if (cfg == -1) {
-            JsonNode guiderNode = getLinkedNodeApi(bestSampler, "guider", root);
+            JsonNode guiderNode = getLinkedNodeApi(sampler, "guider", root);
             if (guiderNode != null) cfg = resolveFloatParamRecursive(guiderNode, "cfg", root);
         }
+        return cfg;
+    }
 
+    private String resolveApiSampler(JsonNode sampler, JsonNode root) {
+        String name = resolveStringParamRecursive(sampler, SAMPLER_NAME, root);
+        if (name == null) {
+            JsonNode samplerNode = getLinkedNodeApi(sampler, SAMPLER, root);
+            if (samplerNode != null) name = resolveStringParamRecursive(samplerNode, SAMPLER_NAME, root);
+        }
+        return name;
+    }
+
+    private String resolveApiScheduler(JsonNode sampler, JsonNode root) {
+        String scheduler = resolveStringParamRecursive(sampler, SCHEDULER, root);
+        if (scheduler == null) {
+            JsonNode sigmasNode = getLinkedNodeApi(sampler, "sigmas", root);
+            if (sigmasNode != null) scheduler = resolveStringParamRecursive(sigmasNode, SCHEDULER, root);
+        }
+        return scheduler;
+    }
+
+    private void putCfg(Map<String, String> results, double cfg, double fluxGuidance) {
         if (cfg > -1) {
             String cfgStr = formatDecimal(cfg);
             if (fluxGuidance > -1) cfgStr += " (distilled " + formatDecimal(fluxGuidance) + ")";
             results.put("CFG", cfgStr);
         }
+    }
 
-        String sampler = resolveStringParamRecursive(bestSampler, "sampler_name", root);
-        if (sampler == null) {
-            JsonNode samplerNode = getLinkedNodeApi(bestSampler, "sampler", root);
-            if (samplerNode != null) sampler = resolveStringParamRecursive(samplerNode, "sampler_name", root);
-        }
-
-        String scheduler = resolveStringParamRecursive(bestSampler, "scheduler", root);
-        if (scheduler == null) {
-            JsonNode sigNode = getLinkedNodeApi(bestSampler, "sigmas", root);
-            if (sigNode != null) scheduler = resolveStringParamRecursive(sigNode, "scheduler", root);
-        }
-
-        if (scheduler == null && directSchedulerFound != null) scheduler = directSchedulerFound;
-
-        if (sampler != null) results.put("Sampler", sampler);
-        if (scheduler != null) results.put("Scheduler", scheduler);
+    private void putSamplerAndScheduler(Map<String, String> results, String sampler, String scheduler) {
+        if (sampler != null) results.put(KEY_SAMPLER, sampler);
+        if (scheduler != null) results.put(KEY_SCHEDULER, scheduler);
     }
 
     private void processNodes(JsonNode nodes, JsonNode links, Map<String, String> results) {
         Map<Integer, Integer> linkMap = buildLinkMap(links);
-        Map<Integer, JsonNode> nodeMap = buildNodeMap(nodes);
+        Graph graph = new Graph(buildNodeMap(nodes), linkMap);
 
-        JsonNode bestSampler = null;
-        long maxSteps = -1;
-        double fluxGuidance = -1;
+        Sampler best = findConnectedSampler(nodes, graph);
+        if (best.node() == null) best = findLooseSampler(nodes, graph);
 
+        double fluxGuidance = readModelsAndGuidance(nodes, graph, results);
+
+        if (best.node() != null) {
+            applySampler(best, fluxGuidance, graph, results);
+        } else {
+            readPromptNodes(nodes, results);
+        }
+    }
+
+    /** The sampler with the most steps among those that feed an active output node. */
+    private Sampler findConnectedSampler(JsonNode nodes, Graph graph) {
+        Sampler best = Sampler.NONE;
         for (JsonNode node : nodes) {
-            String type = getNodeType(node).toLowerCase();
-            if (OUTPUT_NODE_TYPES.stream().anyMatch(type::contains) && isNodeActive(node)) {
-                JsonNode sourceSampler = traceBackToSampler(node, nodeMap, linkMap, new Walk(node), 0);
+            if (isActiveOutput(node)) {
+                JsonNode sourceSampler = traceBackToSampler(node, graph, new Walk(node), 0);
                 if (sourceSampler != null) {
-                    long steps = resolveNumericParam(sourceSampler, "steps", nodeMap, linkMap);
-                    if (steps == -1) steps = extractStepsFromWidgets(sourceSampler.get("widgets_values"));
+                    long steps = samplerSteps(sourceSampler, graph);
                     if (steps <= 0) steps = 20;
 
-                    if (steps > maxSteps || bestSampler == null) {
-                        maxSteps = steps;
-                        bestSampler = sourceSampler;
+                    if (steps > best.steps() || best.node() == null) {
+                        best = new Sampler(sourceSampler, steps);
                     }
                 }
             }
         }
+        return best;
+    }
 
-        if (bestSampler == null) {
-            for (JsonNode node : nodes) {
-                if (!isNodeActive(node)) continue;
-                String type = getNodeType(node).toLowerCase();
-                boolean isSampler = type.contains("sampler") || type.contains("clownshark");
-                boolean isExcluded = type.contains("detailer") || type.contains("upscale") || type.contains("refiner");
+    private boolean isActiveOutput(JsonNode node) {
+        String type = getNodeType(node).toLowerCase();
+        return OUTPUT_NODE_TYPES.stream().anyMatch(type::contains) && isNodeActive(node);
+    }
 
-                if (isSampler && !isExcluded) {
-                    long steps = resolveNumericParam(node, "steps", nodeMap, linkMap);
-                    if (steps == -1) steps = extractStepsFromWidgets(node.get("widgets_values"));
-                    if (steps > maxSteps) {
-                        maxSteps = steps;
-                        bestSampler = node;
-                    }
-                }
-            }
-        }
-
+    /** The fallback when no sampler leads to an output: the active one with the most steps. */
+    private Sampler findLooseSampler(JsonNode nodes, Graph graph) {
+        Sampler best = Sampler.NONE;
         for (JsonNode node : nodes) {
-            if (!isNodeActive(node)) continue;
-            String type = getNodeType(node).toLowerCase();
-
-            if (type.contains("guidance") || type.contains("guider")) {
-                double g = resolveFloatParam(node, "guidance", nodeMap, linkMap);
-                if (g > -1) fluxGuidance = g;
-            }
-
-            JsonNode widgets = node.get("widgets_values");
-            if (isAllowedModelNode(type)) {
-                if (type.contains("loraloader")) extractLoras(widgets, results);
-                else extractModelFromList(widgets, results);
-            }
-
-            if (type.contains("power lora loader") && node.has("inputs")) {
-                extractPowerLoras(node.get("inputs"), results);
+            if (isNodeActive(node) && isLooseSamplerType(getNodeType(node).toLowerCase())) {
+                long steps = samplerSteps(node, graph);
+                if (steps > best.steps()) best = new Sampler(node, steps);
             }
         }
+        return best;
+    }
 
-        if (bestSampler != null) {
-            results.put("_active_sampler_id", bestSampler.get("id").asText());
-            if (maxSteps > -1) results.put("Steps", String.valueOf(maxSteps));
+    private boolean isSamplerType(String type) {
+        return (type.contains(SAMPLER) || type.contains(CLOWNSHARK))
+                && !type.contains(DETAILER) && !type.contains(UPSCALE);
+    }
 
-            long seed = resolveNumericParam(bestSampler, "seed", nodeMap, linkMap);
-            if (seed == -1) seed = resolveNumericParam(bestSampler, "noise_seed", nodeMap, linkMap);
-            if (seed == -1) seed = extractSeedFromWidgets(bestSampler.get("widgets_values"));
-            if (seed > -1) results.put("Seed", String.valueOf(seed));
+    private boolean isLooseSamplerType(String type) {
+        return isSamplerType(type) && !type.contains("refiner");
+    }
 
-            double cfg = resolveFloatParam(bestSampler, "cfg", nodeMap, linkMap);
-            if (cfg == -1 || Math.abs(cfg - maxSteps) < 0.001 || cfg < 1.0) {
-                cfg = extractCfgFromWidgets(bestSampler.get("widgets_values"), maxSteps);
-            }
+    private long samplerSteps(JsonNode sampler, Graph graph) {
+        long steps = resolveNumericParam(sampler, STEPS, graph);
+        return steps == -1 ? extractStepsFromWidgets(sampler.get(WIDGETS_VALUES)) : steps;
+    }
 
-            if (cfg > -1) {
-                String cfgStr = formatDecimal(cfg);
-                if (fluxGuidance > -1) cfgStr += " (distilled " + formatDecimal(fluxGuidance) + ")";
-                results.put("CFG", cfgStr);
-            }
-
-            String sampler = resolveStringParam(bestSampler, "sampler", nodeMap, linkMap);
-            if (sampler == null) sampler = extractKeyword(bestSampler.get("widgets_values"), SAMPLER_KEYWORDS);
-
-            String scheduler = resolveStringParam(bestSampler, "scheduler", nodeMap, linkMap);
-            if (scheduler == null) scheduler = extractKeyword(bestSampler.get("widgets_values"), SCHEDULER_KEYWORDS);
-
-            if (sampler != null) results.put("Sampler", sampler);
-            if (scheduler != null) results.put("Scheduler", scheduler);
-
-            extractPromptsGraph(bestSampler, nodeMap, linkMap, results);
-        } else {
-            for (JsonNode node : nodes) {
-                if (isNodeActive(node) && isTextOrPrimitiveNode(node)) {
-                    extractPromptText(node, node.get("widgets_values"), results, "Prompt");
+    /** Collects models and LoRAs from the active nodes and returns the Flux guidance, or -1. */
+    private double readModelsAndGuidance(JsonNode nodes, Graph graph, Map<String, String> results) {
+        double fluxGuidance = -1;
+        for (JsonNode node : nodes) {
+            if (isNodeActive(node)) {
+                String type = getNodeType(node).toLowerCase();
+                if (type.contains(GUIDANCE) || type.contains("guider")) {
+                    double guidance = resolveFloatParam(node, GUIDANCE, graph);
+                    if (guidance > -1) fluxGuidance = guidance;
                 }
+                readModels(node, type, results);
+            }
+        }
+        return fluxGuidance;
+    }
+
+    private void readModels(JsonNode node, String type, Map<String, String> results) {
+        JsonNode widgets = node.get(WIDGETS_VALUES);
+        if (isAllowedModelNode(type)) {
+            if (type.contains("loraloader")) extractLoras(widgets, results);
+            else extractModelFromList(widgets, results);
+        }
+
+        if (type.contains("power lora loader") && node.has(INPUTS)) {
+            extractPowerLoras(node.get(INPUTS), results);
+        }
+    }
+
+    private void applySampler(Sampler best, double fluxGuidance, Graph graph, Map<String, String> results) {
+        JsonNode sampler = best.node();
+        long maxSteps = best.steps();
+        JsonNode widgets = sampler.get(WIDGETS_VALUES);
+
+        results.put(ACTIVE_SAMPLER_ID, sampler.get("id").asText());
+        if (maxSteps > -1) results.put(KEY_STEPS, String.valueOf(maxSteps));
+
+        long seed = resolveNumericParam(sampler, "seed", graph);
+        if (seed == -1) seed = resolveNumericParam(sampler, NOISE_SEED, graph);
+        if (seed == -1) seed = extractSeedFromWidgets(widgets);
+        if (seed > -1) results.put("Seed", String.valueOf(seed));
+
+        double cfg = resolveFloatParam(sampler, "cfg", graph);
+        if (cfg == -1 || Math.abs(cfg - maxSteps) < 0.001 || cfg < 1.0) {
+            cfg = extractCfgFromWidgets(widgets, maxSteps);
+        }
+        putCfg(results, cfg, fluxGuidance);
+
+        String name = resolveStringParam(sampler, SAMPLER, graph);
+        if (name == null) name = extractKeyword(widgets, SAMPLER_KEYWORDS);
+
+        String scheduler = resolveStringParam(sampler, SCHEDULER, graph);
+        if (scheduler == null) scheduler = extractKeyword(widgets, SCHEDULER_KEYWORDS);
+
+        putSamplerAndScheduler(results, name, scheduler);
+        extractPromptsGraph(sampler, graph, results);
+    }
+
+    private void readPromptNodes(JsonNode nodes, Map<String, String> results) {
+        for (JsonNode node : nodes) {
+            if (isNodeActive(node) && isTextOrPrimitiveNode(node)) {
+                extractPromptText(node, node.get(WIDGETS_VALUES), results, KEY_PROMPT);
             }
         }
     }
 
-    private JsonNode traceBackToSampler(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
+    private JsonNode traceBackToSampler(JsonNode node, Graph graph, Walk walk, int depth) {
         if (depth > MAX_DEPTH) return null;
         String type = getNodeType(node).toLowerCase();
 
-        if ((type.contains("sampler") || type.contains("clownshark")) && !type.contains("detailer") && !type.contains("upscale")) {
+        if (isSamplerType(type)) {
             return node;
         }
 
-        if (node.has("inputs")) {
-            for (JsonNode input : node.get("inputs")) {
-                String name = input.get("name").asText().toLowerCase();
-                boolean followsImage = name.contains("image") || name.contains("latent") || name.contains("pixels") || name.contains("samples") || name.contains("vae");
-                boolean isReroute = type.contains("reroute") || type.contains("node") || type.contains("pipe");
-
-                if ((followsImage || isReroute) && input.has("link") && !input.get("link").isNull()) {
-                    int linkId = input.get("link").asInt();
-                    if (linkMap.containsKey(linkId)) {
-                        JsonNode source = nodeMap.get(linkMap.get(linkId));
-                        if (source != null && isNodeActive(source) && walk.enter(source)) {
-                            JsonNode found = traceBackToSampler(source, nodeMap, linkMap, walk, depth + 1);
-                            walk.leave(source);
-                            if (found != null) return found;
-                        }
-                    }
-                }
+        if (node.has(INPUTS)) {
+            for (JsonNode input : node.get(INPUTS)) {
+                JsonNode found = traceThroughInput(input, type, graph, walk, depth);
+                if (found != null) return found;
             }
         }
         return null;
     }
 
-    private void extractPromptsGraph(JsonNode sampler, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Map<String, String> results) {
-        String pos = traceInputToText(sampler, "positive", nodeMap, linkMap, new Walk(sampler), 0);
-        if (pos != null && !pos.isEmpty()) results.put("Prompt", pos);
+    private JsonNode traceThroughInput(JsonNode input, String type, Graph graph, Walk walk, int depth) {
+        String name = input.get("name").asText().toLowerCase();
+        boolean followsImage = name.contains("image") || name.contains("latent") || name.contains("pixels") || name.contains("samples") || name.contains("vae");
+        boolean isReroute = type.contains("reroute") || type.contains("node") || type.contains("pipe");
+        if (!followsImage && !isReroute) return null;
 
-        String neg = traceInputToText(sampler, "negative", nodeMap, linkMap, new Walk(sampler), 0);
-        if (neg != null && !neg.isEmpty()) results.put("Negative", neg);
+        JsonNode source = graph.source(input);
+        if (source == null || !isNodeActive(source) || !walk.enter(source)) return null;
+        JsonNode found = traceBackToSampler(source, graph, walk, depth + 1);
+        walk.leave(source);
+        return found;
     }
 
-    private String traceInputToText(JsonNode node, String inputNameMatch, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
-        if (depth > MAX_DEPTH || !node.has("inputs")) return null;
+    private void extractPromptsGraph(JsonNode sampler, Graph graph, Map<String, String> results) {
+        String pos = traceInputToText(sampler, "positive", graph, new Walk(sampler), 0);
+        if (pos != null && !pos.isEmpty()) results.put(KEY_PROMPT, pos);
 
-        for (JsonNode input : node.get("inputs")) {
+        String neg = traceInputToText(sampler, NEGATIVE, graph, new Walk(sampler), 0);
+        if (neg != null && !neg.isEmpty()) results.put(KEY_NEGATIVE, neg);
+    }
+
+    private String traceInputToText(JsonNode node, String inputNameMatch, Graph graph, Walk walk, int depth) {
+        if (depth > MAX_DEPTH || !node.has(INPUTS)) return null;
+
+        for (JsonNode input : node.get(INPUTS)) {
             String name = input.get("name").asText().toLowerCase();
-            if (name.contains(inputNameMatch) && input.has("link")) {
-                JsonNode linkNode = input.get("link");
-                if (linkNode.isNull()) continue;
-
-                int linkId = linkNode.asInt();
-                if (!linkMap.containsKey(linkId)) continue;
-
-                JsonNode source = nodeMap.get(linkMap.get(linkId));
-                if (source == null || !isNodeActive(source)) continue;
-
+            JsonNode source = name.contains(inputNameMatch) ? graph.source(input) : null;
+            if (source != null && isNodeActive(source)) {
                 String type = getNodeType(source);
-                if (type.contains("cliptextencode") || type.contains("prompt"))
-                    return resolveNodeText(source, nodeMap, linkMap, walk, 0);
-
-                if (PASSTHROUGH_TYPES.stream().anyMatch(type::contains) || type.contains("combine") || type.contains("average")
-                        || type.contains("cond") || type.contains("concat") || type.contains("jps") || type.contains("text")) {
-
-                    if (!walk.enter(source)) continue;
-                    String res = traceInputToText(source, "conditioning", nodeMap, linkMap, walk, depth + 1);
-                    if (res == null) res = traceInputToText(source, "average", nodeMap, linkMap, walk, depth + 1);
-                    if (res == null) res = traceInputToText(source, "string", nodeMap, linkMap, walk, depth + 1);
-                    if (res == null) res = traceInputToText(source, "text", nodeMap, linkMap, walk, depth + 1);
-                    if (res == null) res = traceInputToText(source, "", nodeMap, linkMap, walk, depth + 1);
-                    String selfText = res != null ? null : resolveNodeText(source, nodeMap, linkMap, walk, 0);
-                    walk.leave(source);
-                    if (res != null) return res;
-                    if (selfText != null && !selfText.isEmpty()) return selfText;
-                }
+                // A prompt node ends the search, even if it holds no text.
+                if (isPromptNode(type)) return resolveNodeText(source, graph, walk, 0);
+                String text = relayedText(source, type, graph, walk, depth);
+                if (text != null) return text;
             }
         }
         return null;
     }
 
-    private String resolveNodeText(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
+    private boolean isPromptNode(String type) {
+        return type.contains("cliptextencode") || type.contains(PROMPT);
+    }
+
+    private String relayedText(JsonNode source, String type, Graph graph, Walk walk, int depth) {
+        if (!relaysText(type) || !walk.enter(source)) return null;
+        String text = followRelay(source, graph, walk, depth);
+        walk.leave(source);
+        return text;
+    }
+
+    private boolean relaysText(String type) {
+        return PASSTHROUGH_TYPES.stream().anyMatch(type::contains) || type.contains("combine") || type.contains("average")
+                || type.contains("cond") || type.contains(CONCAT) || type.contains("jps") || type.contains("text");
+    }
+
+    private String followRelay(JsonNode relay, Graph graph, Walk walk, int depth) {
+        for (String inputName : RELAY_INPUTS) {
+            String text = traceInputToText(relay, inputName, graph, walk, depth + 1);
+            if (text != null) return text;
+        }
+        String ownText = resolveNodeText(relay, graph, walk, 0);
+        return ownText == null || ownText.isEmpty() ? null : ownText;
+    }
+
+    private String resolveNodeText(JsonNode node, Graph graph, Walk walk, int depth) {
         if (depth > MAX_DEPTH) return null;
         String type = getNodeType(node).toLowerCase();
 
-        if (type.contains("concat") || type.contains("jps")) return resolveStringSource(node, nodeMap, linkMap, walk, depth);
+        if (type.contains(CONCAT) || type.contains("jps")) return resolveStringSource(node, graph, walk, depth);
 
-        if (node.has("inputs")) {
-            for (JsonNode input : node.get("inputs")) {
-                String name = input.get("name").asText().toLowerCase();
-                boolean isPassThrough = PASSTHROUGH_TYPES.stream().anyMatch(type::contains);
-                boolean isValidInput = name.contains("text") || name.contains("string") || name.contains("prompt") ||
-                        name.equals("value") || name.equals("input") || name.equals("question");
-
-                if (input.has("link") && !input.get("link").isNull() && (isValidInput || (isPassThrough && (name.isEmpty() || name.equals("*"))))) {
-                    int linkId = input.get("link").asInt();
-                    if (linkMap.containsKey(linkId)) {
-                        JsonNode source = nodeMap.get(linkMap.get(linkId));
-                        if (source != null && isNodeActive(source) && walk.enter(source)) {
-                            String resolved = resolveStringSource(source, nodeMap, linkMap, walk, depth + 1);
-                            walk.leave(source);
-                            if (resolved != null && !resolved.isEmpty()) return resolved;
-                        }
-                    }
-                }
+        if (node.has(INPUTS)) {
+            for (JsonNode input : node.get(INPUTS)) {
+                String resolved = textThroughInput(input, type, graph, walk, depth);
+                if (resolved != null && !resolved.isEmpty()) return resolved;
             }
         }
-
-        if (node.has("widgets_values")) {
-            String bestText = null;
-            for (JsonNode w : node.get("widgets_values")) {
-                if (w.isTextual()) {
-                    String val = w.asText().trim();
-                    if (isValidPrompt(val) && (bestText == null || val.length() > bestText.length())) {
-                        bestText = val;
-                    }
-                }
-            }
-            return bestText;
-        }
-        return null;
+        return longestWidgetPrompt(node);
     }
 
-    private String resolveStringSource(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
+    private String textThroughInput(JsonNode input, String type, Graph graph, Walk walk, int depth) {
+        String name = input.get("name").asText().toLowerCase();
+        if (!carriesText(name, type)) return null;
+
+        JsonNode source = graph.source(input);
+        if (source == null || !isNodeActive(source) || !walk.enter(source)) return null;
+        String resolved = resolveStringSource(source, graph, walk, depth + 1);
+        walk.leave(source);
+        return resolved;
+    }
+
+    private boolean carriesText(String inputName, String type) {
+        boolean isValidInput = inputName.contains("text") || inputName.contains(STRING) || inputName.contains(PROMPT) ||
+                inputName.equals(VALUE) || inputName.equals("input") || inputName.equals("question");
+        if (isValidInput) return true;
+        boolean isAnyInput = inputName.isEmpty() || inputName.equals("*");
+        return isAnyInput && PASSTHROUGH_TYPES.stream().anyMatch(type::contains);
+    }
+
+    private String longestWidgetPrompt(JsonNode node) {
+        if (!node.has(WIDGETS_VALUES)) return null;
+        String bestText = null;
+        for (JsonNode w : node.get(WIDGETS_VALUES)) {
+            if (w.isTextual()) {
+                String val = w.asText().trim();
+                if (isValidPrompt(val) && (bestText == null || val.length() > bestText.length())) {
+                    bestText = val;
+                }
+            }
+        }
+        return bestText;
+    }
+
+    private String resolveStringSource(JsonNode node, Graph graph, Walk walk, int depth) {
         if (depth > MAX_DEPTH) return "";
         String type = getNodeType(node).toLowerCase();
 
-        if (type.contains("concat") || type.contains("jps") || type.contains("combin")) {
-            StringBuilder sb = new StringBuilder();
-            Map<String, JsonNode> relevantInputs = new TreeMap<>();
-
-            if (node.has("inputs")) {
-                for (JsonNode input : node.get("inputs")) {
-                    String name = input.get("name").asText().toLowerCase();
-                    if (name.contains("text") || name.contains("string") || name.contains("input")) {
-                        relevantInputs.put(input.get("name").asText(), input);
-                    }
-                }
-            }
-
-            for (Map.Entry<String, JsonNode> entry : relevantInputs.entrySet()) {
-                JsonNode input = entry.getValue();
-                String resolvedPart = null;
-
-                if (input.has("link") && !input.get("link").isNull()) {
-                    int linkId = input.get("link").asInt();
-                    if (linkMap.containsKey(linkId)) {
-                        JsonNode linkedNode = nodeMap.get(linkMap.get(linkId));
-                        if (linkedNode != null && walk.enter(linkedNode)) {
-                            resolvedPart = resolveStringSource(linkedNode, nodeMap, linkMap, walk, depth + 1);
-                            walk.leave(linkedNode);
-                        }
-                    }
-                }
-
-                if (resolvedPart != null && !resolvedPart.isEmpty()) {
-                    if (!sb.isEmpty()) sb.append(", ");
-                    sb.append(resolvedPart);
-                }
-            }
-
-            if (sb.isEmpty() && node.has("widgets_values")) {
-                for (JsonNode w : node.get("widgets_values")) {
-                    if (w.isTextual() && isValidPrompt(w.asText())) sb.append(w.asText()).append(" ");
-                }
-            }
-            return sb.toString().trim();
+        if (type.contains(CONCAT) || type.contains("jps") || type.contains("combin")) {
+            return joinText(node, graph, walk, depth);
         }
 
-        return resolveNodeText(node, nodeMap, linkMap, walk, depth);
+        return resolveNodeText(node, graph, walk, depth);
+    }
+
+    /** The text of the linked text inputs, ordered by input name, else of the node's widgets. */
+    private String joinText(JsonNode node, Graph graph, Walk walk, int depth) {
+        StringBuilder sb = new StringBuilder();
+        for (JsonNode input : textInputsByName(node).values()) {
+            String part = linkedText(input, graph, walk, depth);
+            if (part != null && !part.isEmpty()) {
+                if (!sb.isEmpty()) sb.append(", ");
+                sb.append(part);
+            }
+        }
+
+        if (sb.isEmpty() && node.has(WIDGETS_VALUES)) {
+            appendWidgetPrompts(node.get(WIDGETS_VALUES), sb);
+        }
+        return sb.toString().trim();
+    }
+
+    private Map<String, JsonNode> textInputsByName(JsonNode node) {
+        Map<String, JsonNode> textInputs = new TreeMap<>();
+        if (node.has(INPUTS)) {
+            for (JsonNode input : node.get(INPUTS)) {
+                String name = input.get("name").asText().toLowerCase();
+                if (name.contains("text") || name.contains(STRING) || name.contains("input")) {
+                    textInputs.put(input.get("name").asText(), input);
+                }
+            }
+        }
+        return textInputs;
+    }
+
+    private String linkedText(JsonNode input, Graph graph, Walk walk, int depth) {
+        JsonNode linkedNode = graph.source(input);
+        if (linkedNode == null || !walk.enter(linkedNode)) return null;
+        String text = resolveStringSource(linkedNode, graph, walk, depth + 1);
+        walk.leave(linkedNode);
+        return text;
+    }
+
+    private void appendWidgetPrompts(JsonNode widgets, StringBuilder sb) {
+        for (JsonNode w : widgets) {
+            if (w.isTextual() && isValidPrompt(w.asText())) sb.append(w.asText()).append(" ");
+        }
     }
 
     private void processGlobalSeedMap(JsonNode seedWidgets, JsonNode nodes, Map<String, String> results) {
-        String activeSamplerId = results.get("_active_sampler_id");
+        String activeSamplerId = results.get(ACTIVE_SAMPLER_ID);
         if (activeSamplerId == null) return;
-        Iterator<Map.Entry<String, JsonNode>> fields = seedWidgets.fields();
-        while (fields.hasNext()) {
-            Map.Entry<String, JsonNode> entry = fields.next();
-            if (!entry.getKey().equals(activeSamplerId)) continue;
-            int widgetIndex = entry.getValue().asInt();
+        JsonNode widgetIndex = seedWidgets.get(activeSamplerId);
+        if (widgetIndex != null) {
             for (JsonNode node : nodes) {
-                if (String.valueOf(node.get("id").asInt()).equals(entry.getKey())) {
-                    JsonNode widgets = node.get("widgets_values");
-                    if (widgets != null && widgets.size() > widgetIndex) {
-                        JsonNode val = widgets.get(widgetIndex);
-                        if (isNumeric(val)) results.put("Seed", val.asText());
-                    }
+                if (String.valueOf(node.get("id").asInt()).equals(activeSamplerId)) {
+                    putSeedFromWidget(node.get(WIDGETS_VALUES), widgetIndex.asInt(), results);
                 }
             }
         }
-        results.remove("_active_sampler_id");
+        results.remove(ACTIVE_SAMPLER_ID);
+    }
+
+    private void putSeedFromWidget(JsonNode widgets, int index, Map<String, String> results) {
+        if (widgets != null && widgets.size() > index) {
+            JsonNode val = widgets.get(index);
+            if (isNumeric(val)) results.put("Seed", val.asText());
+        }
     }
 
     private void processInputsBlock(JsonNode inputs, JsonNode node, Map<String, String> results, boolean skipCoreParams) {
         String type = getNodeType(node).toLowerCase();
         String title = getNodeTitle(node).toLowerCase();
-        boolean lockCore = results.containsKey("_lock_core_params");
+        boolean readCore = !skipCoreParams && !results.containsKey(LOCK_CORE_PARAMS);
 
         Iterator<Map.Entry<String, JsonNode>> fields = inputs.fields();
         while (fields.hasNext()) {
@@ -550,64 +688,76 @@ public class ComfyUIStrategy implements MetadataStrategy {
             String k = field.getKey().toLowerCase();
             JsonNode v = field.getValue();
 
-            if (!skipCoreParams && !lockCore) {
-                if (k.equals("scheduler")) results.put("Scheduler", v.asText());
-                if (k.equals("sampler_name")) results.put("Sampler", v.asText());
-            }
+            if (readCore) putCoreParam(k, v, results);
 
-            if (isNumeric(v)) {
-                if (!skipCoreParams && !lockCore) {
-                    if (k.equals("steps")) results.put("Steps", v.asText());
-                    if (k.equals("cfg") || k.equals("cfg_scale")) results.put("CFG", v.asText());
-                    if ((k.equals("seed") || k.equals("noise_seed")) && !results.containsKey("_seed_locked"))
-                        results.put("Seed", v.asText());
-                }
-            } else if (v.isTextual()) {
+            if (!isNumeric(v) && v.isTextual()) {
                 String txt = v.asText();
-                if (!skipCoreParams && !lockCore) {
-                    if (k.equals("steps")) results.put("Steps", txt);
-                    if (k.equals("cfg") || k.equals("cfg_scale")) results.put("CFG", txt);
-                    if ((k.equals("seed") || k.equals("noise_seed")) && !results.containsKey("_seed_locked"))
-                        results.put("Seed", txt);
-                }
-                if (isAllowedModelNode(type) && isValidModelFile(txt) && (k.contains("ckpt") || k.contains("model") || k.contains("unet") || k.contains("file"))) {
-                    results.put("Model", cleanFilename(txt));
-                }
-                if (type.contains("lora") && k.contains("lora") && isValidModelFile(txt)) {
-                    double strength = 1.0;
-                    if (inputs.has("strength_model")) strength = inputs.get("strength_model").asDouble();
-                    else if (inputs.has("strength")) strength = inputs.get("strength").asDouble();
-                    appendResult(results, "Loras", formatLoraString(cleanFilename(txt), strength));
-                }
-                if (isValidPrompt(txt) && (k.contains("prompt") || k.contains("text"))) {
-                    String targetKey = (title.contains("negative") || isNegativeNode(node)) ? "Negative" : "Prompt";
-                    appendResult(results, targetKey, txt);
-                    extractLorasFromPrompt(txt, results);
-                }
+                putModelAndLora(k, txt, type, inputs, results);
+                putPrompt(k, txt, title, node, results);
             }
         }
 
-        if (userDataManager != null) {
-            List<String> customPromptNodes = userDataManager.getCustomPromptNodes();
-            List<String> customLoraNodes = userDataManager.getCustomLoraNodes();
+        applyCustomNodes(inputs, node, type, title, results);
+    }
 
-            if (customPromptNodes != null && customPromptNodes.stream().anyMatch(type::contains)
-                    && inputs.has("value") && inputs.get("value").isTextual()) {
-                String txt = inputs.get("value").asText();
-                String targetKey = (title.contains("negative") || isNegativeNode(node)) ? "Negative" : "Prompt";
-                appendResult(results, targetKey, txt);
-            }
+    private void putCoreParam(String key, JsonNode value, Map<String, String> results) {
+        if (key.equals(SCHEDULER)) results.put(KEY_SCHEDULER, value.asText());
+        if (key.equals(SAMPLER_NAME)) results.put(KEY_SAMPLER, value.asText());
 
-            if (customLoraNodes != null && customLoraNodes.stream().anyMatch(type::contains)
-                    && inputs.has("lora_stack") && inputs.get("lora_stack").isTextual()) {
-                String stack = inputs.get("lora_stack").asText();
-                String[] loras = stack.split(",");
-                for (String lora : loras) {
-                    String clean = lora.trim();
-                    if (!clean.isEmpty()) {
-                        appendResult(results, "Loras", formatLoraString(clean, 1.0));
-                    }
-                }
+        if (isNumeric(value) || value.isTextual()) {
+            String text = value.asText();
+            if (key.equals(STEPS)) results.put(KEY_STEPS, text);
+            if (key.equals("cfg") || key.equals("cfg_scale")) results.put("CFG", text);
+            if ((key.equals("seed") || key.equals(NOISE_SEED)) && !results.containsKey("_seed_locked"))
+                results.put("Seed", text);
+        }
+    }
+
+    private void putModelAndLora(String key, String text, String type, JsonNode inputs, Map<String, String> results) {
+        if (isAllowedModelNode(type) && isValidModelFile(text) && (key.contains("ckpt") || key.contains("model") || key.contains("unet") || key.contains("file"))) {
+            results.put("Model", cleanFilename(text));
+        }
+        if (type.contains("lora") && key.contains("lora") && isValidModelFile(text)) {
+            double strength = 1.0;
+            if (inputs.has("strength_model")) strength = inputs.get("strength_model").asDouble();
+            else if (inputs.has(STRENGTH)) strength = inputs.get(STRENGTH).asDouble();
+            appendResult(results, KEY_LORAS, formatLoraString(cleanFilename(text), strength));
+        }
+    }
+
+    private void putPrompt(String key, String text, String title, JsonNode node, Map<String, String> results) {
+        if (isValidPrompt(text) && (key.contains(PROMPT) || key.contains("text"))) {
+            appendResult(results, promptKey(title, node), text);
+            extractLorasFromPrompt(text, results);
+        }
+    }
+
+    private String promptKey(String title, JsonNode node) {
+        return (title.contains(NEGATIVE) || isNegativeNode(node)) ? KEY_NEGATIVE : KEY_PROMPT;
+    }
+
+    /** Reads the node types the user has declared as their own prompt or LoRA stack nodes. */
+    private void applyCustomNodes(JsonNode inputs, JsonNode node, String type, String title, Map<String, String> results) {
+        if (userDataManager == null) return;
+        List<String> customPromptNodes = userDataManager.getCustomPromptNodes();
+        List<String> customLoraNodes = userDataManager.getCustomLoraNodes();
+
+        if (customPromptNodes != null && customPromptNodes.stream().anyMatch(type::contains)
+                && inputs.has(VALUE) && inputs.get(VALUE).isTextual()) {
+            appendResult(results, promptKey(title, node), inputs.get(VALUE).asText());
+        }
+
+        if (customLoraNodes != null && customLoraNodes.stream().anyMatch(type::contains)
+                && inputs.has(LORA_STACK) && inputs.get(LORA_STACK).isTextual()) {
+            appendLoraStack(inputs.get(LORA_STACK).asText(), results);
+        }
+    }
+
+    private void appendLoraStack(String stack, Map<String, String> results) {
+        for (String lora : stack.split(",")) {
+            String clean = lora.trim();
+            if (!clean.isEmpty()) {
+                appendResult(results, KEY_LORAS, formatLoraString(clean, 1.0));
             }
         }
     }
@@ -677,31 +827,31 @@ public class ComfyUIStrategy implements MetadataStrategy {
     }
 
     private String getNodeType(JsonNode node) {
-        if (node.has("class_type")) return node.get("class_type").asText().toLowerCase();
+        if (node.has(CLASS_TYPE)) return node.get(CLASS_TYPE).asText().toLowerCase();
         if (node.has("type")) return node.get("type").asText().toLowerCase();
         return "";
     }
 
     private String getNodeTitle(JsonNode node) {
-        if (node.has("title")) return node.get("title").asText().toLowerCase();
-        if (node.has("_meta") && node.get("_meta").has("title"))
-            return node.get("_meta").get("title").asText().toLowerCase();
+        if (node.has(TITLE)) return node.get(TITLE).asText().toLowerCase();
+        if (node.has(META) && node.get(META).has(TITLE))
+            return node.get(META).get(TITLE).asText().toLowerCase();
         return "";
     }
 
     private boolean isTextOrPrimitiveNode(JsonNode node) {
         String type = getNodeType(node);
         if (type.contains("janus")) return false;
-        return type.contains("text") || type.contains("prompt") || type.contains("primitive") || type.contains("string") ||
+        return type.contains("text") || type.contains(PROMPT) || type.contains("primitive") || type.contains(STRING) ||
                 type.contains("portrait") || type.contains("processor") || type.contains("wildcard") ||
                 type.contains("manager");
     }
 
     private boolean isNegativeNode(JsonNode node) {
         String title = getNodeTitle(node).toLowerCase();
-        if (title.contains("negative")) return true;
+        if (title.contains(NEGATIVE)) return true;
         String type = getNodeType(node);
-        return type.contains("negative") || type.contains("neg ");
+        return type.contains(NEGATIVE) || type.contains("neg ");
     }
 
     private void appendResult(Map<String, String> results, String key, String newText) {
@@ -710,98 +860,108 @@ public class ComfyUIStrategy implements MetadataStrategy {
         else if (!existing.contains(newText)) results.put(key, existing + ", " + newText);
     }
 
-    private long resolveNumericParam(JsonNode node, String paramName, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap) {
-        if (!node.has("inputs")) return -1;
-        for (JsonNode input : node.get("inputs")) {
-            String name = input.get("name").asText().toLowerCase();
-            if (name.contains(paramName)) {
-                if (input.has("link") && !input.get("link").isNull() && input.get("link").isInt()) {
-                    int linkId = input.get("link").asInt();
-                    if (linkMap.containsKey(linkId)) {
-                        JsonNode source = nodeMap.get(linkMap.get(linkId));
-                        if (source != null && isNodeActive(source)) {
-                            long val = extractFirstNumeric(source.get("widgets_values"));
-                            if (val > -1) return val;
-                        }
-                    }
+    private long resolveNumericParam(JsonNode node, String paramName, Graph graph) {
+        if (!node.has(INPUTS)) return -1;
+        for (JsonNode input : node.get(INPUTS)) {
+            if (input.get("name").asText().toLowerCase().contains(paramName)) {
+                JsonNode source = activeIntLinkedSource(input, graph);
+                long linked = source == null ? -1 : extractFirstNumeric(source.get(WIDGETS_VALUES));
+                if (linked > -1) return linked;
+
+                JsonNode val = widgetValue(input);
+                if (isNumeric(val)) return val.asLong();
+            }
+        }
+        return -1;
+    }
+
+    /** As {@link Graph#source}, but only for a whole-number link id and an active node. */
+    private JsonNode activeIntLinkedSource(JsonNode input, Graph graph) {
+        if (!input.has("link") || !input.get("link").isInt()) return null;
+        JsonNode source = graph.source(input);
+        return source != null && isNodeActive(source) ? source : null;
+    }
+
+    private JsonNode widgetValue(JsonNode input) {
+        return input.has(WIDGET) && input.get(WIDGET).has(VALUE) ? input.get(WIDGET).get(VALUE) : null;
+    }
+
+    private double resolveFloatParam(JsonNode node, String paramName, Graph graph) {
+        if (node.has(INPUTS)) {
+            for (JsonNode input : node.get(INPUTS)) {
+                if (input.get("name").asText().toLowerCase().contains(paramName)) {
+                    OptionalDouble value = floatFromInput(input, paramName, graph);
+                    if (value.isPresent()) return value.getAsDouble();
                 }
-                if (input.has("widget") && input.get("widget").has("value")) {
-                    JsonNode val = input.get("widget").get("value");
-                    if (isNumeric(val)) return val.asLong();
+            }
+        }
+        return floatFromWidgets(node, paramName);
+    }
+
+    private OptionalDouble floatFromInput(JsonNode input, String paramName, Graph graph) {
+        JsonNode source = activeIntLinkedSource(input, graph);
+        if (source != null) {
+            OptionalDouble linked = floatFromSource(source, paramName);
+            if (linked.isPresent()) return linked;
+        }
+        JsonNode val = widgetValue(input);
+        return isNumeric(val) ? OptionalDouble.of(val.asDouble()) : OptionalDouble.empty();
+    }
+
+    private OptionalDouble floatFromSource(JsonNode source, String paramName) {
+        if (source.has(WIDGETS_VALUES)) {
+            for (JsonNode w : source.get(WIDGETS_VALUES))
+                if (isNumeric(w)) return OptionalDouble.of(w.asDouble());
+        }
+        if (source.has(INPUTS) && source.get(INPUTS).has(paramName)) {
+            JsonNode v = source.get(INPUTS).get(paramName);
+            if (isNumeric(v)) return OptionalDouble.of(v.asDouble());
+        }
+        return OptionalDouble.empty();
+    }
+
+    private double floatFromWidgets(JsonNode node, String paramName) {
+        if (node.has(WIDGETS_VALUES)) {
+            for (JsonNode w : node.get(WIDGETS_VALUES)) {
+                if (isNumeric(w) && (paramName.equals(GUIDANCE) || isPlausibleCfg(paramName, w))) {
+                    return w.asDouble();
                 }
             }
         }
         return -1;
     }
 
-    private double resolveFloatParam(JsonNode node, String paramName, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap) {
-        if (node.has("inputs")) {
-            for (JsonNode input : node.get("inputs")) {
-                String name = input.get("name").asText().toLowerCase();
-                if (name.contains(paramName)) {
-                    if (input.has("link") && !input.get("link").isNull() && input.get("link").isInt()) {
-                        int linkId = input.get("link").asInt();
-                        if (linkMap.containsKey(linkId)) {
-                            JsonNode source = nodeMap.get(linkMap.get(linkId));
-                            if (source != null && isNodeActive(source)) {
-                                if (source.has("widgets_values")) {
-                                    for (JsonNode w : source.get("widgets_values"))
-                                        if (isNumeric(w)) return w.asDouble();
-                                }
-                                if (source.has("inputs") && source.get("inputs").has(paramName)) {
-                                    JsonNode v = source.get("inputs").get(paramName);
-                                    if (isNumeric(v)) return v.asDouble();
-                                }
-                            }
-                        }
-                    }
-                    if (input.has("widget") && input.get("widget").has("value")) {
-                        JsonNode val = input.get("widget").get("value");
-                        if (isNumeric(val)) return val.asDouble();
-                    }
-                }
-            }
-        }
-        if (node.has("widgets_values")) {
-            for (JsonNode w : node.get("widgets_values")) {
-                if (isNumeric(w) && !w.isBoolean()) {
-                    if (paramName.equals("guidance")) return w.asDouble();
-                    if (paramName.contains("cfg") && !w.isIntegralNumber()) {
-                        double v = w.asDouble();
-                        if (v >= 1.0 && v <= 100.0) return v;
-                    }
-                }
-            }
-        }
-        return -1;
+    private boolean isPlausibleCfg(String paramName, JsonNode widget) {
+        if (!paramName.contains("cfg") || widget.isIntegralNumber()) return false;
+        double value = widget.asDouble();
+        return value >= 1.0 && value <= 100.0;
     }
 
-    private String resolveStringParam(JsonNode node, String paramName, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap) {
-        if (!node.has("inputs")) return null;
-        for (JsonNode input : node.get("inputs")) {
-            String name = input.get("name").asText().toLowerCase();
-            if (name.contains(paramName)) {
-                if (input.has("widget") && input.get("widget").has("value"))
-                    return input.get("widget").get("value").asText();
-                if (input.has("link") && !input.get("link").isNull() && input.get("link").isInt()) {
-                    int linkId = input.get("link").asInt();
-                    if (linkMap.containsKey(linkId)) {
-                        JsonNode source = nodeMap.get(linkMap.get(linkId));
-                        if (source != null && isNodeActive(source)) {
-                            if (source.has("widgets_values")) {
-                                JsonNode w = source.get("widgets_values").get(0);
-                                if (w != null && w.isTextual()) return w.asText();
-                            }
-                            if (source.has("inputs")) {
-                                if (source.get("inputs").has("sampler_name"))
-                                    return source.get("inputs").get("sampler_name").asText();
-                                if (source.get("inputs").has("scheduler"))
-                                    return source.get("inputs").get("scheduler").asText();
-                            }
-                        }
-                    }
-                }
+    private String resolveStringParam(JsonNode node, String paramName, Graph graph) {
+        if (!node.has(INPUTS)) return null;
+        for (JsonNode input : node.get(INPUTS)) {
+            if (input.get("name").asText().toLowerCase().contains(paramName)) {
+                JsonNode widget = widgetValue(input);
+                if (widget != null) return widget.asText();
+
+                JsonNode source = activeIntLinkedSource(input, graph);
+                String linked = source == null ? null : stringFromSource(source);
+                if (linked != null) return linked;
             }
+        }
+        return null;
+    }
+
+    private String stringFromSource(JsonNode source) {
+        if (source.has(WIDGETS_VALUES)) {
+            JsonNode w = source.get(WIDGETS_VALUES).get(0);
+            if (w != null && w.isTextual()) return w.asText();
+        }
+        if (source.has(INPUTS)) {
+            if (source.get(INPUTS).has(SAMPLER_NAME))
+                return source.get(INPUTS).get(SAMPLER_NAME).asText();
+            if (source.get(INPUTS).has(SCHEDULER))
+                return source.get(INPUTS).get(SCHEDULER).asText();
         }
         return null;
     }
@@ -858,10 +1018,10 @@ public class ComfyUIStrategy implements MetadataStrategy {
 
     private void extractPromptText(JsonNode node, JsonNode widgets, Map<String, String> results, String targetKey) {
         if (widgets == null) return;
-        if (node.has("inputs")) {
-            for (JsonNode input : node.get("inputs")) {
+        if (node.has(INPUTS)) {
+            for (JsonNode input : node.get(INPUTS)) {
                 String name = input.get("name").asText().toLowerCase();
-                if ((name.equals("text") || name.equals("string") || name.equals("prompt")) && input.has("link") && !input.get("link").isNull())
+                if ((name.equals("text") || name.equals(STRING) || name.equals(PROMPT)) && input.has("link") && !input.get("link").isNull())
                     return;
             }
         }
@@ -885,18 +1045,19 @@ public class ComfyUIStrategy implements MetadataStrategy {
         Iterator<Map.Entry<String, JsonNode>> fields = inputs.fields();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> entry = fields.next();
-            String key = entry.getKey();
-            JsonNode val = entry.getValue();
-            if (key.startsWith("lora") && val.isObject()) {
-                boolean isOn = val.has("on") && val.get("on").asBoolean(false);
-                if (isOn && val.has("lora")) {
-                    String name = val.get("lora").asText();
-                    double strength = val.has("strength") ? val.get("strength").asDouble(1.0) : 1.0;
-                    if (isValidModelFile(name)) {
-                        name = cleanFilename(name);
-                        appendResult(results, "Loras", formatLoraString(name, strength));
-                    }
-                }
+            if (entry.getKey().startsWith("lora") && entry.getValue().isObject()) {
+                appendPowerLora(entry.getValue(), results);
+            }
+        }
+    }
+
+    private void appendPowerLora(JsonNode lora, Map<String, String> results) {
+        boolean isOn = lora.has("on") && lora.get("on").asBoolean(false);
+        if (isOn && lora.has("lora")) {
+            String name = lora.get("lora").asText();
+            double strength = lora.has(STRENGTH) ? lora.get(STRENGTH).asDouble(1.0) : 1.0;
+            if (isValidModelFile(name)) {
+                appendResult(results, KEY_LORAS, formatLoraString(cleanFilename(name), strength));
             }
         }
     }
@@ -910,8 +1071,8 @@ public class ComfyUIStrategy implements MetadataStrategy {
             else if (isNumeric(w)) strength = w.asDouble();
         }
         if (name != null) {
-            String existing = results.getOrDefault("Loras", "");
-            if (!existing.contains(name)) appendResult(results, "Loras", formatLoraString(name, strength));
+            String existing = results.getOrDefault(KEY_LORAS, "");
+            if (!existing.contains(name)) appendResult(results, KEY_LORAS, formatLoraString(name, strength));
         }
     }
 
@@ -930,14 +1091,14 @@ public class ComfyUIStrategy implements MetadataStrategy {
                     // Fallback to default strength 1.0 if not parseable
                 }
             }
-            String existing = results.getOrDefault("Loras", "");
-            if (!existing.contains(name)) appendResult(results, "Loras", formatLoraString(name, strength));
+            String existing = results.getOrDefault(KEY_LORAS, "");
+            if (!existing.contains(name)) appendResult(results, KEY_LORAS, formatLoraString(name, strength));
         }
     }
 
     private JsonNode getLinkedNodeApi(JsonNode node, String inputName, JsonNode root) {
-        if (!node.has("inputs")) return null;
-        JsonNode inputs = node.get("inputs");
+        if (!node.has(INPUTS)) return null;
+        JsonNode inputs = node.get(INPUTS);
         if (inputs.has(inputName)) {
             JsonNode val = inputs.get(inputName);
             if (val.isArray() && val.size() == 2) return root.get(val.get(0).asText());
@@ -946,61 +1107,62 @@ public class ComfyUIStrategy implements MetadataStrategy {
     }
 
     private long resolveNumericParamRecursive(JsonNode node, String paramName, JsonNode root) {
-        if (!node.has("inputs")) return -1;
-        JsonNode inputs = node.get("inputs");
+        if (!node.has(INPUTS)) return -1;
+        JsonNode inputs = node.get(INPUTS);
         if (inputs.has(paramName)) {
             JsonNode val = inputs.get(paramName);
             if (isNumeric(val)) return asLongSafe(val);
-            if (val.isArray() && val.size() == 2) return resolveValueRecursive(root.get(val.get(0).asText()), root);
+            if (val.isArray() && val.size() == 2) return resolveValueRecursive(root.get(val.get(0).asText()));
         }
         return -1;
     }
 
     private double resolveFloatParamRecursive(JsonNode node, String paramName, JsonNode root) {
-        if (!node.has("inputs")) return -1;
-        JsonNode inputs = node.get("inputs");
+        if (!node.has(INPUTS)) return -1;
+        JsonNode inputs = node.get(INPUTS);
         if (inputs.has(paramName)) {
             JsonNode val = inputs.get(paramName);
             if (isNumeric(val)) return val.asDouble();
             if (val.isArray() && val.size() == 2)
-                return resolveFloatValueRecursive(root.get(val.get(0).asText()), root);
+                return resolveFloatValueRecursive(root.get(val.get(0).asText()));
         }
         return -1;
     }
 
     private String resolveStringParamRecursive(JsonNode node, String paramName, JsonNode root) {
-        if (!node.has("inputs")) return null;
-        JsonNode inputs = node.get("inputs");
+        if (!node.has(INPUTS)) return null;
+        JsonNode inputs = node.get(INPUTS);
         if (inputs.has(paramName)) {
             JsonNode val = inputs.get(paramName);
             if (val.isTextual()) return val.asText();
-            if (val.isArray() && val.size() == 2) {
-                JsonNode source = root.get(val.get(0).asText());
-                if (source != null && source.has("inputs")) {
-                    JsonNode srcIn = source.get("inputs");
-                    if (srcIn.has("Value")) return srcIn.get("Value").asText();
-                    if (srcIn.has("text")) return srcIn.get("text").asText();
-                    if (srcIn.has("string")) return srcIn.get("string").asText();
-                }
-            }
+            if (val.isArray() && val.size() == 2) return stringValueOf(root.get(val.get(0).asText()));
         }
         return null;
     }
 
-    private long resolveValueRecursive(JsonNode node, JsonNode root) {
-        if (node == null || !node.has("inputs")) return -1;
-        JsonNode inputs = node.get("inputs");
-        if (inputs.has("Value")) return asLongSafe(inputs.get("Value"));
-        if (inputs.has("value")) return asLongSafe(inputs.get("value"));
+    private String stringValueOf(JsonNode source) {
+        if (source == null || !source.has(INPUTS)) return null;
+        JsonNode inputs = source.get(INPUTS);
+        if (inputs.has(VALUE_CAPITALIZED)) return inputs.get(VALUE_CAPITALIZED).asText();
+        if (inputs.has("text")) return inputs.get("text").asText();
+        if (inputs.has(STRING)) return inputs.get(STRING).asText();
+        return null;
+    }
+
+    private long resolveValueRecursive(JsonNode node) {
+        if (node == null || !node.has(INPUTS)) return -1;
+        JsonNode inputs = node.get(INPUTS);
+        if (inputs.has(VALUE_CAPITALIZED)) return asLongSafe(inputs.get(VALUE_CAPITALIZED));
+        if (inputs.has(VALUE)) return asLongSafe(inputs.get(VALUE));
         if (inputs.has("seed")) return asLongSafe(inputs.get("seed"));
         return -1;
     }
 
-    private double resolveFloatValueRecursive(JsonNode node, JsonNode root) {
-        if (node == null || !node.has("inputs")) return -1;
-        JsonNode inputs = node.get("inputs");
-        if (inputs.has("Value")) return inputs.get("Value").asDouble();
-        if (inputs.has("value")) return inputs.get("value").asDouble();
+    private double resolveFloatValueRecursive(JsonNode node) {
+        if (node == null || !node.has(INPUTS)) return -1;
+        JsonNode inputs = node.get(INPUTS);
+        if (inputs.has(VALUE_CAPITALIZED)) return inputs.get(VALUE_CAPITALIZED).asDouble();
+        if (inputs.has(VALUE)) return inputs.get(VALUE).asDouble();
         return -1;
     }
 

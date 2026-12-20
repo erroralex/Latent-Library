@@ -15,7 +15,6 @@ import javax.sql.DataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -66,7 +65,7 @@ class DuplicateAutoResolveTest {
     private List<String> trashed() {
         ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);
         verify(userDataManager, atLeastOnce()).batchDeleteFiles(captor.capture());
-        return captor.getAllValues().stream().flatMap(List::stream).sorted().collect(Collectors.toList());
+        return captor.getAllValues().stream().flatMap(List::stream).sorted().toList();
     }
 
     @ParameterizedTest(name = "{0} keeps {1}")

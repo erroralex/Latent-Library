@@ -38,8 +38,7 @@ class NewerDatabaseTest {
                 """).update();
         byte[] before = Files.readAllBytes(file);
 
-        ApplicationException error = assertThrows(ApplicationException.class,
-                () -> config.flyway(dataSource).migrate());
+        ApplicationException error = assertThrows(ApplicationException.class, () -> config.flyway(dataSource));
 
         assertTrue(error.getMessage().contains("DATABASE_TOO_NEW"), error.getMessage());
         assertArrayEquals(before, Files.readAllBytes(file));

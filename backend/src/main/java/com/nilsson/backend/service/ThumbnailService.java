@@ -188,7 +188,9 @@ public class ThumbnailService {
 
     /** A failure is invisible to the caller (the full image is shown), so it is logged here. */
     private void warn(File sourceFile, Exception e) {
-        logger.warn("Thumbnail generation failed for {}: {}", sourceFile.getAbsolutePath(), e.toString());
+        if (logger.isWarnEnabled()) {
+            logger.warn("Thumbnail generation failed for {}: {}", sourceFile.getAbsolutePath(), e.toString());
+        }
     }
 
     private ReentrantLock getLock(String key) {

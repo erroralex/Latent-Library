@@ -48,6 +48,7 @@ public class ImageRepository {
 
     private final JdbcClient jdbcClient;
     /** Not indexable, so it never takes a query away from the sort or path indexes. */
+    private static final String COL_FILE_PATH = "file_path";
     private static final String PRESENT = " AND COALESCE(is_missing, 0) = 0";
     /** No further slash after the folder's own. SQLite counts characters, not Java chars. */
     private static final String DIRECT_CHILD = " AND instr(substr(file_path, length(?) + 2), '/') = 0";
@@ -74,7 +75,7 @@ public class ImageRepository {
         return jdbcClient.sql(sql)
                 .params(paths)
                 .query((rs, rowNum) -> new ImageInfo(
-                        rs.getString("file_path"),
+                        rs.getString(COL_FILE_PATH),
                         rs.getInt("rating"),
                         rs.getString("model"),
                         rs.getLong("modified")
@@ -223,7 +224,7 @@ public class ImageRepository {
                         + "WHERE id > ? ORDER BY id LIMIT ?")
                 .param(afterId)
                 .param(limit)
-                .query((rs, rowNum) -> new TrackedFile(rs.getInt("id"), rs.getString("file_path"),
+                .query((rs, rowNum) -> new TrackedFile(rs.getInt("id"), rs.getString(COL_FILE_PATH),
                         rs.getBoolean("missing")))
                 .list();
     }
@@ -269,7 +270,7 @@ public class ImageRepository {
                         + "AND (file_modified IS NULL OR file_size IS NULL) ORDER BY id LIMIT ?")
                 .param(afterId)
                 .param(limit)
-                .query((rs, rowNum) -> new ImagePath(rs.getInt("id"), rs.getString("file_path")))
+                .query((rs, rowNum) -> new ImagePath(rs.getInt("id"), rs.getString(COL_FILE_PATH)))
                 .list();
     }
 

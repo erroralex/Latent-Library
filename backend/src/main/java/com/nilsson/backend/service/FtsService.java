@@ -67,25 +67,7 @@ public class FtsService {
 
         String metadataText = metadataRepository.getMetadata(imageId).entrySet().stream()
                 .filter(entry -> entry.getValue() != null)
-                .map(entry -> {
-                    String key = entry.getKey();
-                    String value = entry.getValue();
-
-                    if ("Loras".equals(key)) {
-                        return Arrays.stream(value.split(","))
-                                .map(String::trim)
-                                .filter(s -> !s.isEmpty())
-                                .map(this::cleanLoraName)
-                                .map(loraName -> formatFtsToken("Loras", loraName))
-                                .collect(Collectors.joining(" "));
-                    }
-
-                    if ("Prompt".equals(key) || "Negative".equals(key)) {
-                        return value;
-                    }
-
-                    return formatFtsToken(key, value);
-                })
+                .map(entry -> metadataText(entry.getKey(), entry.getValue()))
                 .collect(Collectors.joining(" "));
 
         String tagsText = tagRepository.getTags(imageId).stream()
@@ -121,6 +103,24 @@ public class FtsService {
                 .param(globalText)
                 .param(aiTags)
                 .update();
+    }
+
+    /** How one metadata value appears in the searchable text. */
+    private String metadataText(String key, String value) {
+        if ("Loras".equals(key)) {
+            return Arrays.stream(value.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .map(this::cleanLoraName)
+                    .map(loraName -> formatFtsToken("Loras", loraName))
+                    .collect(Collectors.joining(" "));
+        }
+
+        if ("Prompt".equals(key) || "Negative".equals(key)) {
+            return value;
+        }
+
+        return formatFtsToken(key, value);
     }
 
     private String cleanLoraName(String raw) {

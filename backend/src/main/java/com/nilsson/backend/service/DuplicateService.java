@@ -103,18 +103,28 @@ public class DuplicateService {
         return "Repaired hashes for " + successCount.get() + " images.";
     }
 
+    private static final int MAX_PAIRS = 1000;
+
     public List<DuplicatePair> findDuplicatePairs() {
         log.info("Starting duplicate analysis...");
         List<DuplicatePair> pairs = new ArrayList<>();
+        addExactPairs(pairs);
+        if (pairs.size() < MAX_PAIRS) {
+            addVisualPairs(pairs);
+        }
+        return pairs;
+    }
 
+    /** Adds the pairs of files with identical content, up to {@link #MAX_PAIRS}. */
+    private void addExactPairs(List<DuplicatePair> pairs) {
         List<ImageRecord> exactDuplicates = jdbcClient.sql("""
-                    SELECT id, file_path, dhash, file_hash 
-                    FROM images 
+                    SELECT id, file_path, dhash, file_hash
+                    FROM images
                     WHERE COALESCE(is_missing, 0) = 0 AND file_hash IN (
-                        SELECT file_hash 
-                        FROM images 
-                        WHERE COALESCE(is_missing, 0) = 0 AND file_hash IS NOT NULL AND file_hash != '' 
-                        GROUP BY file_hash 
+                        SELECT file_hash
+                        FROM images
+                        WHERE COALESCE(is_missing, 0) = 0 AND file_hash IS NOT NULL AND file_hash != ''
+                        GROUP BY file_hash
                         HAVING COUNT(*) > 1
                     )
                 """)
@@ -128,46 +138,50 @@ public class DuplicateService {
             for (int i = 0; i < group.size(); i++) {
                 for (int j = i + 1; j < group.size(); j++) {
                     addPair(pairs, group.get(i), group.get(j));
-                    if (pairs.size() >= 1000) return pairs;
+                    if (pairs.size() >= MAX_PAIRS) return;
                 }
             }
         }
+    }
 
+    /** Adds the pairs that look alike but are not the same file content, up to {@link #MAX_PAIRS}. */
+    private void addVisualPairs(List<DuplicatePair> pairs) {
         List<ImageRecord> allImages = jdbcClient.sql("""
-                    SELECT id, file_path, dhash, file_hash 
-                    FROM images 
+                    SELECT id, file_path, dhash, file_hash
+                    FROM images
                     WHERE COALESCE(is_missing, 0) = 0 AND dhash IS NOT NULL AND dhash != 0
                 """)
                 .query(ImageRecord.class)
                 .list();
 
-        if (allImages.isEmpty()) return pairs;
+        if (allImages.isEmpty()) return;
 
-        BKTree bkTree = new BKTree();
+        BKTree bkTree = treeOf(allImages);
         for (ImageRecord img : allImages) {
+            if (img.dhash() == null) continue;
+
+            for (ImageRecord match : bkTree.search(img, hammingThreshold)) {
+                if (img.id() < match.id() && !haveSameContent(img, match)) {
+                    addPair(pairs, img, match);
+                    if (pairs.size() >= MAX_PAIRS) return;
+                }
+            }
+        }
+    }
+
+    private BKTree treeOf(List<ImageRecord> images) {
+        BKTree bkTree = new BKTree();
+        for (ImageRecord img : images) {
             if (img.dhash() != null) {
                 bkTree.add(img);
             }
         }
+        return bkTree;
+    }
 
-        for (ImageRecord img : allImages) {
-            if (img.dhash() == null) continue;
-            
-            List<ImageRecord> matches = bkTree.search(img, hammingThreshold);
-            for (ImageRecord match : matches) {
-                if (img.id() < match.id()) {
-                    if (img.file_hash() != null && match.file_hash() != null && 
-                        img.file_hash().equals(match.file_hash())) {
-                        continue;
-                    }
-                    
-                    addPair(pairs, img, match);
-                    if (pairs.size() >= 1000) return pairs;
-                }
-            }
-        }
-
-        return pairs;
+    /** Such a pair is already among the exact ones. */
+    private boolean haveSameContent(ImageRecord first, ImageRecord second) {
+        return first.file_hash() != null && first.file_hash().equals(second.file_hash());
     }
 
     private void addPair(List<DuplicatePair> pairs, ImageRecord img1, ImageRecord img2) {

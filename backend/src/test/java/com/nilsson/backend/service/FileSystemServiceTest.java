@@ -66,9 +66,9 @@ class FileSystemServiceTest {
         Files.writeString(sourcePath, "content1");
         Files.writeString(targetPath, "content2");
 
-        assertThrows(ValidationException.class, () -> 
-            fileSystemService.renameFile(sourcePath.toFile(), "target.txt")
-        );
+        File source = sourcePath.toFile();
+
+        assertThrows(ValidationException.class, () -> fileSystemService.renameFile(source, "target.txt"));
     }
 
     @Test

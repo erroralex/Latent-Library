@@ -4,7 +4,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.Mockito;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import javax.sql.DataSource;
@@ -15,6 +14,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -121,8 +122,8 @@ class DatabaseBackupServiceTest {
         Path dataDir = tempDir.resolve("data");
         Files.createDirectories(dataDir);
         Path backupPath = Files.writeString(dataDir.resolve("backup.db.bak"), "previous backup");
-        DataSource broken = Mockito.mock(DataSource.class);
-        Mockito.when(broken.getConnection()).thenThrow(new SQLException("disk I/O error"));
+        DataSource broken = mock(DataSource.class);
+        when(broken.getConnection()).thenThrow(new SQLException("disk I/O error"));
 
         new DatabaseBackupService(broken, tempDir.toString(), "backup.db.bak").performBackup();
 

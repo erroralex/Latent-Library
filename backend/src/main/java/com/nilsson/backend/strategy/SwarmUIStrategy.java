@@ -67,29 +67,32 @@ public class SwarmUIStrategy implements MetadataStrategy {
             if (!value.isTextual() && !value.isNumber()) return;
             String text = value.asText();
 
-            if (key.equals("model") && text.length() > 4 && !text.contains("{")) {
-                results.put("Model", text);
-            } else if (key.equals("sampler")) {
-                results.put("Sampler", text);
-            } else if (key.equals("scheduler")) {
-                results.put("Scheduler", text);
-            } else if (key.equals("prompt") && text.length() > 5) {
-                if (!results.containsKey("Prompt")) {
-                    results.put("Prompt", text);
+            switch (key) {
+                case "model" -> putModel(text, results);
+                case "prompt" -> putPrompt(text, results);
+                case "sampler" -> results.put("Sampler", text);
+                case "scheduler" -> results.put("Scheduler", text);
+                case "negativeprompt" -> results.put("Negative", text);
+                case "cfgscale" -> results.put("CFG", text);
+                case "steps" -> results.put("Steps", text);
+                case "seed" -> results.put("Seed", text);
+                default -> {
+                    // Other SwarmUI parameters are not shown.
                 }
-            } else if (key.equals("negativeprompt")) {
-                results.put("Negative", text);
-            } else if (key.equals("cfgscale")) {
-                results.put("CFG", text);
-            } else if (key.equals("steps")) {
-                results.put("Steps", text);
-            } else if (key.equals("seed")) {
-                results.put("Seed", text);
             }
         } catch (Exception e) {
             log.error("Error during SwarmUI JSON extraction for key: {}", key, e);
             // Non-throwing catch to allow processing of other keys in the JSON tree
         }
+    }
+
+    /** Short values and JSON are not model names. */
+    private void putModel(String text, Map<String, String> results) {
+        if (text.length() > 4 && !text.contains("{")) results.put("Model", text);
+    }
+
+    private void putPrompt(String text, Map<String, String> results) {
+        if (text.length() > 5) results.putIfAbsent("Prompt", text);
     }
 
     private void extractLoras(JsonNode lorasNode, JsonNode parentNode, Map<String, String> results) {

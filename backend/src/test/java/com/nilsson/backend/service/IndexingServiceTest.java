@@ -1,5 +1,9 @@
 package com.nilsson.backend.service;
 
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.AdditionalAnswers.answersWithDelay;
+import java.util.function.Consumer;
+import java.util.concurrent.CopyOnWriteArrayList;
 import com.nilsson.backend.repository.ImageRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,7 +82,7 @@ class IndexingServiceTest {
     }
 
     @Test
-    void indexFolder_ShouldProcessImages(@TempDir Path tempDir) throws IOException, InterruptedException {
+    void indexFolder_ShouldProcessImages(@TempDir Path tempDir) throws IOException {
         File imageFile = tempDir.resolve("test.jpg").toFile();
         assertTrue(imageFile.createNewFile());
 
@@ -195,9 +199,12 @@ class IndexingServiceTest {
         });
         AtomicInteger writing = new AtomicInteger();
         AtomicInteger most = new AtomicInteger();
+        CountDownLatch secondWriter = new CountDownLatch(2);
         doAnswer(inv -> {
             most.accumulateAndGet(writing.incrementAndGet(), Math::max);
-            Thread.sleep(50);
+            secondWriter.countDown();
+            // Holds the write open: a second writer would show up, and end the wait, at once.
+            secondWriter.await(100, TimeUnit.MILLISECONDS);
             writing.decrementAndGet();
             return null;
         }).when(dataManager).cacheMetadata(any(), any(), anyLong());
@@ -227,17 +234,15 @@ class IndexingServiceTest {
         // interrupt flag, so a loop guarded only by isInterrupted() used to fall through, build a
         // fresh WatchService and keep running forever - one leaked watcher per folder navigation.
         IndexingService service = watcherService();
+        CountDownLatch started = new CountDownLatch(1);
         CountDownLatch fired = new CountDownLatch(1);
 
-        service.startWatching(tempDir.toFile(), event -> fired.countDown());
-        Thread.sleep(300);
+        service.startWatching(tempDir.toFile(), countingByPrefix(started, fired));
+        assertTrue(noticesNewImages(tempDir, "before", started, 30), "The watcher never started");
 
         service.stopWatching();
-        Thread.sleep(300);
 
-        Files.write(tempDir.resolve("created.png"), new byte[]{1, 2, 3, 4});
-
-        assertFalse(fired.await(1500, TimeUnit.MILLISECONDS),
+        assertFalse(noticesNewImages(tempDir, "after", fired, 6),
                 "A watcher was still processing events after stopWatching() - the watcher leaked");
     }
 
@@ -246,6 +251,7 @@ class IndexingServiceTest {
         // Overlapping /library/scan calls each call startWatching. Interleaved stop/start used to
         // leave a watcher that was never recorded in the field, so it was never interrupted.
         IndexingService service = watcherService();
+        CountDownLatch started = new CountDownLatch(1);
         CountDownLatch fired = new CountDownLatch(1);
 
         int threads = 8;
@@ -255,7 +261,7 @@ class IndexingServiceTest {
             new Thread(() -> {
                 try {
                     start.await();
-                    service.startWatching(tempDir.toFile(), event -> fired.countDown());
+                    service.startWatching(tempDir.toFile(), countingByPrefix(started, fired));
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 } finally {
@@ -265,15 +271,31 @@ class IndexingServiceTest {
         }
         start.countDown();
         assertTrue(done.await(5, TimeUnit.SECONDS), "Test threads did not finish");
-        Thread.sleep(300);
+        assertTrue(noticesNewImages(tempDir, "before", started, 30), "No watcher started");
 
         service.stopWatching();
-        Thread.sleep(300);
 
-        Files.write(tempDir.resolve("created.png"), new byte[]{1, 2, 3, 4});
-
-        assertFalse(fired.await(1500, TimeUnit.MILLISECONDS),
+        assertFalse(noticesNewImages(tempDir, "after", fired, 6),
                 "A watcher survived stopWatching() - concurrent startWatching calls leaked a watcher");
+    }
+
+    /** Counts down one latch for images named "before...", the other for "after...". */
+    private static Consumer<IndexingService.FileChangeEvent> countingByPrefix(CountDownLatch before,
+                                                                             CountDownLatch after) {
+        return event -> (event.file().getName().startsWith("before") ? before : after).countDown();
+    }
+
+    /**
+     * Writes new images until the latch is released or the attempts run out. A watcher registers
+     * on its own thread, so one file written once could be missed.
+     */
+    private static boolean noticesNewImages(Path folder, String prefix, CountDownLatch noticed, int attempts)
+            throws IOException, InterruptedException {
+        for (int attempt = 0; attempt < attempts && noticed.getCount() > 0; attempt++) {
+            Files.write(folder.resolve(prefix + attempt + ".png"), new byte[]{1, 2, 3, 4});
+            noticed.await(300, TimeUnit.MILLISECONDS);
+        }
+        return noticed.getCount() == 0;
     }
 
     /** Same collaborators, but with short debounce/retry delays so watcher timing is testable. */
@@ -291,20 +313,19 @@ class IndexingServiceTest {
             files.add(new File("dummy_" + i + ".png"));
         }
 
-        lenient().when(metaService.getExtractedData(any())).thenAnswer(inv -> {
-            Thread.sleep(50);
+        CountDownLatch reading = new CountDownLatch(1);
+        lenient().when(metaService.getExtractedData(any())).thenAnswer(answersWithDelay(50, inv -> {
+            reading.countDown();
             return Map.of();
-        });
+        }));
 
         indexingService.startIndexing(files, 1L);
-
-        Thread.sleep(100);
+        assertTrue(reading.await(5, TimeUnit.SECONDS), "Indexing did not start");
 
         indexingService.cancel();
 
-        Thread.sleep(200);
-
-        verify(dataManager, atMost(3 * Runtime.getRuntime().availableProcessors())).cacheMetadata(any(), any(), anyLong());
+        verify(dataManager, after(200).atMost(3 * Runtime.getRuntime().availableProcessors()))
+                .cacheMetadata(any(), any(), anyLong());
     }
 
     @Test
@@ -312,21 +333,21 @@ class IndexingServiceTest {
         File imageFile = tempDir.resolve("known.jpg").toFile();
         assertTrue(imageFile.createNewFile());
         when(pathService.getNormalizedAbsolutePath(any(File.class))).thenReturn("known.jpg");
-        when(dataManager.getExcludedPaths()).thenReturn(java.util.List.of());
+        when(dataManager.getExcludedPaths()).thenReturn(List.of());
         when(dataManager.hasCachedMetadata(imageFile)).thenReturn(true);
 
         indexingService.indexFolder(tempDir.toFile());
 
-        org.mockito.Mockito.verify(dataManager, org.mockito.Mockito.timeout(5000)).recordFileStats(imageFile);
+        verify(dataManager, timeout(5000)).recordFileStats(imageFile);
     }
 
     @Test
     void watcher_ShouldRegisterNewImagesAndHideDeletedOnes(@TempDir Path tempDir) throws Exception {
-        org.mockito.Mockito.lenient().when(pathService.getNormalizedAbsolutePath(any(File.class)))
+        lenient().when(pathService.getNormalizedAbsolutePath(any(File.class)))
                 .thenAnswer(inv -> inv.<File>getArgument(0).getName());
         CountDownLatch created = new CountDownLatch(1);
         CountDownLatch deleted = new CountDownLatch(1);
-        List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> seen = new CopyOnWriteArrayList<>();
 
         IndexingService service = watcherService();
         service.startWatching(tempDir.toFile(), event -> {
@@ -343,14 +364,14 @@ class IndexingServiceTest {
                 created.await(300, TimeUnit.MILLISECONDS);
             }
             assertTrue(created.await(1, TimeUnit.SECONDS), "No create event");
-            org.mockito.Mockito.verify(dataManager, org.mockito.Mockito.atLeastOnce())
-                    .cacheMetadata(org.mockito.ArgumentMatchers.eq(image.toFile()), any(), anyLong());
+            verify(dataManager, atLeastOnce())
+                    .cacheMetadata(eq(image.toFile()), any(), anyLong());
 
             Files.delete(image);
             assertTrue(deleted.await(10, TimeUnit.SECONDS), "No delete event");
-            org.mockito.Mockito.verify(imageRepo, org.mockito.Mockito.atLeastOnce()).setMissing("new.png", true);
-            org.mockito.Mockito.verify(imageRepo, never()).deleteByPath(any());
-            org.junit.jupiter.api.Assertions.assertFalse(seen.contains("notes.txt"), "Non-images must be ignored");
+            verify(imageRepo, atLeastOnce()).setMissing("new.png", true);
+            verify(imageRepo, never()).deleteByPath(any());
+            assertFalse(seen.contains("notes.txt"), "Non-images must be ignored");
         } finally {
             service.stopWatching();
         }

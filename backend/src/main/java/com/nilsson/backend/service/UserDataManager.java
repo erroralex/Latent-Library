@@ -220,59 +220,72 @@ public class UserDataManager {
                                                                  ImageSort sort, int offset, int limit) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                Map<String, List<String>> listFilters = new java.util.HashMap<>();
-                String collectionName = null;
-
-                if (filters != null) {
-                    for (Map.Entry<String, String> entry : filters.entrySet()) {
-                        if ("Collection".equals(entry.getKey())) {
-                            collectionName = entry.getValue();
-                        } else {
-                            listFilters.put(entry.getKey(), Collections.singletonList(entry.getValue()));
-                        }
-                    }
-                }
-
-                // Later pages reuse the first page's membership, so paging does not shift.
-                if (offset == 0 && collectionName != null && !collectionName.isBlank()) {
-                    try {
-                        collectionService.refreshSmartCollection(collectionName);
-                    } catch (Exception e) {
-                        log.warn("Failed to populate collection {}: {}", collectionName, e.getMessage());
-                    }
-                }
-
-                List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, sort, offset, limit);
-
-                List<ImageDTO> found = paths.stream()
-                        .map(path -> {
-                            try {
-                                File file = pathService.resolve(path);
-                                if (file == null || !file.exists()) {
-                                    return null;
-                                }
-                                int rating = getRating(file);
-                                String model = "";
-                                if (hasCachedMetadata(file)) {
-                                    Map<String, String> meta = getCachedMetadata(file);
-                                    model = meta.getOrDefault("Model", meta.getOrDefault("model", ""));
-                                }
-                                return new ImageDTO(pathService.getNormalizedAbsolutePath(file), rating, model);
-                            } catch (Exception e) {
-                                return null;
-                            }
-                        })
-                        .filter(java.util.Objects::nonNull)
-                        .toList();
-
-                // The client goes by "last": a page shortened by vanished files is not the end.
-                long total = searchRepository.countPaths(query, listFilters, collectionName);
-                return PagedResponse.from(new PageImpl<>(found, PageRequest.of(offset / limit, limit), total));
+                return searchPage(query, filters, sort, offset, limit);
             } catch (Exception e) {
                 log.error("Async search filter operation failed", e);
                 throw new ApplicationException("Failed to execute filtered search query.", e);
             }
         });
+    }
+
+    private PagedResponse<ImageDTO> searchPage(String query, Map<String, String> filters,
+                                               ImageSort sort, int offset, int limit) {
+        Map<String, List<String>> listFilters = new java.util.HashMap<>();
+        String collectionName = null;
+
+        if (filters != null) {
+            for (Map.Entry<String, String> entry : filters.entrySet()) {
+                if ("Collection".equals(entry.getKey())) {
+                    collectionName = entry.getValue();
+                } else {
+                    listFilters.put(entry.getKey(), Collections.singletonList(entry.getValue()));
+                }
+            }
+        }
+
+        // Later pages reuse the first page's membership, so paging does not shift.
+        if (offset == 0 && collectionName != null && !collectionName.isBlank()) {
+            refreshCollection(collectionName);
+        }
+
+        List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, sort, offset, limit);
+
+        List<ImageDTO> found = paths.stream()
+                .map(this::toImage)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+
+        // The client goes by "last": a page shortened by vanished files is not the end.
+        long total = searchRepository.countPaths(query, listFilters, collectionName);
+        return PagedResponse.from(new PageImpl<>(found, PageRequest.of(offset / limit, limit), total));
+    }
+
+    /** A collection that cannot be refreshed is shown as it was. */
+    private void refreshCollection(String collectionName) {
+        try {
+            collectionService.refreshSmartCollection(collectionName);
+        } catch (Exception e) {
+            log.warn("Failed to populate collection {}: {}", collectionName, e.getMessage());
+        }
+    }
+
+    /** The listing entry for a search hit, or null if its file cannot be shown. */
+    private ImageDTO toImage(String path) {
+        try {
+            File file = pathService.resolve(path);
+            if (file == null || !file.exists()) {
+                return null;
+            }
+            int rating = getRating(file);
+            String model = "";
+            if (hasCachedMetadata(file)) {
+                Map<String, String> meta = getCachedMetadata(file);
+                model = meta.getOrDefault("Model", meta.getOrDefault("model", ""));
+            }
+            return new ImageDTO(pathService.getNormalizedAbsolutePath(file), rating, model);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public boolean moveFileToTrash(File file) {

@@ -285,4 +285,42 @@ class UserDataManagerTest {
 
         verify(imageRepo).updatePath("gone.png", "moved.png");
     }
+
+    @Test
+    @DisplayName("A filtered search splits off the collection and leaves vanished files out")
+    void findFilesWithFilters_mapsResults(@TempDir Path tempDir) throws Exception {
+        File kept = Files.writeString(tempDir.resolve("kept.png"), "x").toFile();
+        File gone = tempDir.resolve("gone.png").toFile();
+        Map<String, List<String>> listFilters = Map.of("Model", List.of("sdxl"));
+        when(searchRepository.findPaths("fox", listFilters, "Faves", ImageSort.NEWEST, 0, 10))
+                .thenReturn(List.of("kept", "gone"));
+        when(searchRepository.countPaths("fox", listFilters, "Faves")).thenReturn(2L);
+        when(pathService.resolve("kept")).thenReturn(kept);
+        when(pathService.resolve("gone")).thenReturn(gone);
+        when(pathService.getNormalizedAbsolutePath(kept)).thenReturn("/n/kept.png");
+        // A refresh that fails must not fail the search.
+        doThrow(new IllegalStateException("boom")).when(collectionService).refreshSmartCollection("Faves");
+
+        var page = userDataManager.findFilesWithFilters(
+                "fox", Map.of("Model", "sdxl", "Collection", "Faves"), ImageSort.NEWEST, 0, 10).get();
+
+        assertEquals(1, page.content().size());
+        assertEquals("/n/kept.png", page.content().get(0).path());
+        assertEquals("", page.content().get(0).model());
+        verify(collectionService).refreshSmartCollection("Faves");
+    }
+
+    @Test
+    @DisplayName("Later pages and searches without filters do not refresh a collection")
+    void findFilesWithFilters_noRefresh() throws Exception {
+        when(searchRepository.findPaths(isNull(), eq(Map.of()), eq("Faves"), any(), eq(10), eq(10)))
+                .thenReturn(List.of());
+        when(searchRepository.findPaths(isNull(), eq(Map.of()), isNull(), any(), eq(0), eq(10)))
+                .thenReturn(List.of());
+
+        userDataManager.findFilesWithFilters(null, Map.of("Collection", "Faves"), ImageSort.NEWEST, 10, 10).get();
+        userDataManager.findFilesWithFilters(null, null, ImageSort.NEWEST, 0, 10).get();
+
+        verify(collectionService, never()).refreshSmartCollection(anyString());
+    }
 }

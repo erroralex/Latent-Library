@@ -130,29 +130,43 @@ public class IndexingService {
         while (!(batch = imageRepo.findTrackedFiles(lastId, RECONCILE_BATCH)).isEmpty()) {
             for (ImageRepository.TrackedFile row : batch) {
                 lastId = row.id();
-                try {
-                    File file = pathService.resolve(row.path());
-                    File parent = file.getParentFile();
-                    // One look at an absent folder spares one for each file in it.
-                    boolean present = (parent == null || folders.computeIfAbsent(parent, File::isDirectory))
-                            && file.isFile();
-                    if (!present && !row.missing()) {
-                        imageRepo.setMissing(row.path(), true);
-                        marked++;
-                    } else if (present && row.missing()) {
-                        restore(file);
-                        claimAndRead(file, true);
-                        returned++;
-                    }
-                } catch (Exception e) {
-                    logger.warn("Could not check for the file: {}", row.path(), e);
-                }
+                Presence change = reconcile(row, folders);
+                if (change == Presence.GONE) marked++;
+                else if (change == Presence.RETURNED) returned++;
             }
         }
 
         if (marked > 0 || returned > 0) {
             logger.info("Missing files: {} newly gone, {} returned", marked, returned);
         }
+    }
+
+    /** How a file's presence differs from what its row says. */
+    private enum Presence {
+        UNCHANGED, GONE, RETURNED
+    }
+
+    /** Brings one row up to date. {@code folders} remembers which folders are there. */
+    private Presence reconcile(ImageRepository.TrackedFile row, Map<File, Boolean> folders) {
+        try {
+            File file = pathService.resolve(row.path());
+            File parent = file.getParentFile();
+            // One look at an absent folder spares one for each file in it.
+            boolean present = (parent == null || folders.computeIfAbsent(parent, File::isDirectory))
+                    && file.isFile();
+            if (!present && !row.missing()) {
+                imageRepo.setMissing(row.path(), true);
+                return Presence.GONE;
+            }
+            if (present && row.missing()) {
+                restore(file);
+                claimAndRead(file, true);
+                return Presence.RETURNED;
+            }
+        } catch (Exception e) {
+            logger.warn("Could not check for the file: {}", row.path(), e);
+        }
+        return Presence.UNCHANGED;
     }
 
     /** Unmarks a file that is back. The hash comes first: if it fails, the file stays marked. */
@@ -344,57 +358,73 @@ public class IndexingService {
     }
 
     private void watchLoop(File directory, Consumer<FileChangeEvent> listener) {
-        while (!Thread.currentThread().isInterrupted()) {
-            try {
-                if (watchService == null) {
-                    this.watchService = FileSystems.getDefault().newWatchService();
-                    directory.toPath().register(watchService, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_DELETE, StandardWatchEventKinds.ENTRY_MODIFY);
-                }
+        boolean watching = true;
+        while (watching && !Thread.currentThread().isInterrupted()) {
+            watching = watchOnce(directory, listener);
+        }
+    }
 
-                WatchKey key = watchService.take();
-                long now = System.currentTimeMillis();
+    /** Waits for one batch of changes. False ends the watch. */
+    private boolean watchOnce(File directory, Consumer<FileChangeEvent> listener) {
+        try {
+            if (watchService == null) {
+                this.watchService = FileSystems.getDefault().newWatchService();
+                directory.toPath().register(watchService, StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_DELETE, StandardWatchEventKinds.ENTRY_MODIFY);
+            }
 
-                for (WatchEvent<?> event : key.pollEvents()) {
-                    if (event.kind() == StandardWatchEventKinds.OVERFLOW) continue;
+            WatchKey key = watchService.take();
+            long now = System.currentTimeMillis();
 
-                    Path fileName = (Path) event.context();
-                    File file = directory.toPath().resolve(fileName).toFile();
-                    if (!isImageFile(file)) continue;
-
-                    String eventKey = file.getAbsolutePath() + "_" + event.kind().name();
-                    if (pendingEvents.containsKey(eventKey) && (now - pendingEvents.get(eventKey) < debounceDelayMs))
-                        continue;
-
-                    pendingEvents.put(eventKey, now);
-                    scheduler.schedule(() -> {
-                        if (pendingEvents.getOrDefault(eventKey, 0L) == now) {
-                            pendingEvents.remove(eventKey);
-                            processFileSystemEvent(event.kind(), file, listener);
-                        }
-                    }, debounceDelayMs, TimeUnit.MILLISECONDS);
-                }
-                if (!key.reset()) break;
-            } catch (InterruptedException e) {
-                // take() throwing InterruptedException CLEARS the interrupt flag, so the loop
-                // condition alone would not see the stop request and the watcher would rebuild its
-                // WatchService and run forever. Restore the flag and terminate.
-                Thread.currentThread().interrupt();
-                break;
-            } catch (ClosedWatchServiceException e) {
-                // stopWatching() closed the service underneath us - that is the stop signal.
-                break;
-            } catch (Exception e) {
-                logger.warn("Folder watch on {} failed, retrying in {}ms: {}",
-                        directory.getName(), watchRetryDelayMs, e.toString());
-                closeWatchService();
-                try {
-                    Thread.sleep(watchRetryDelayMs);
-                } catch (InterruptedException ie) {
-                    Thread.currentThread().interrupt();
-                    break;
+            for (WatchEvent<?> event : key.pollEvents()) {
+                if (event.kind() != StandardWatchEventKinds.OVERFLOW) {
+                    debounce(directory, event, now, listener);
                 }
             }
+            return key.reset();
+        } catch (InterruptedException e) {
+            // take() throwing InterruptedException CLEARS the interrupt flag, so the loop
+            // condition alone would not see the stop request and the watcher would rebuild its
+            // WatchService and run forever. Restore the flag and terminate.
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (ClosedWatchServiceException e) {
+            // stopWatching() closed the service underneath us - that is the stop signal.
+            return false;
+        } catch (Exception e) {
+            logger.warn("Folder watch on {} failed, retrying in {}ms: {}",
+                    directory.getName(), watchRetryDelayMs, e.toString());
+            closeWatchService();
+            return waitBeforeRetry();
         }
+    }
+
+    /** False if the wait was interrupted, which also ends the watch. */
+    private boolean waitBeforeRetry() {
+        try {
+            Thread.sleep(watchRetryDelayMs);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /** Handles the change once no newer one has arrived for the same file and kind. */
+    private void debounce(File directory, WatchEvent<?> event, long now, Consumer<FileChangeEvent> listener) {
+        Path fileName = (Path) event.context();
+        File file = directory.toPath().resolve(fileName).toFile();
+        if (!isImageFile(file)) return;
+
+        String eventKey = file.getAbsolutePath() + "_" + event.kind().name();
+        if (pendingEvents.containsKey(eventKey) && (now - pendingEvents.get(eventKey) < debounceDelayMs)) return;
+
+        pendingEvents.put(eventKey, now);
+        scheduler.schedule(() -> {
+            if (pendingEvents.getOrDefault(eventKey, 0L) == now) {
+                pendingEvents.remove(eventKey);
+                processFileSystemEvent(event.kind(), file, listener);
+            }
+        }, debounceDelayMs, TimeUnit.MILLISECONDS);
     }
 
     private void processFileSystemEvent(WatchEvent.Kind<?> kind, File file, Consumer<FileChangeEvent> listener) {

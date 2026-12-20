@@ -53,11 +53,11 @@ class RecordedMetadataTest {
         try (InputStream in = Objects.requireNonNull(getClass().getResourceAsStream("/golden/metadata.jsonl"));
              BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-                JsonNode record = mapper.readTree(line);
-                String sample = record.get("sample").asText();
-                String raw = record.path("raw").asText("");
-                compare(sample, record.get("parsed"), plain, raw, differences);
-                compare(sample + " (custom nodes)", record.get("parsed_custom_nodes"), custom, raw, differences);
+                JsonNode recording = mapper.readTree(line);
+                String sample = recording.get("sample").asText();
+                String raw = recording.path("raw").asText("");
+                compare(sample, recording.get("parsed"), plain, raw, differences);
+                compare(sample + " (custom nodes)", recording.get("parsed_custom_nodes"), custom, raw, differences);
                 records++;
             }
         }
