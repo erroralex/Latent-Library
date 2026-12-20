@@ -106,8 +106,8 @@ public class SearchRepository {
                     .map(s -> NON_ALPHANUMERIC.matcher(s).replaceAll(" ") + "*")
                     .collect(Collectors.joining(" AND "));
 
-            boolean includeAiTags = filters != null && filters.containsKey(FILTER_INCLUDE_AI_TAGS) &&
-                    "true".equalsIgnoreCase(filters.get(FILTER_INCLUDE_AI_TAGS).get(0));
+            List<String> aiTags = filters == null ? null : filters.get(FILTER_INCLUDE_AI_TAGS);
+            boolean includeAiTags = aiTags != null && !aiTags.isEmpty() && "true".equalsIgnoreCase(aiTags.get(0));
 
             if (includeAiTags) {
                 ftsClauses.add("(" + generalQuery + ")");
