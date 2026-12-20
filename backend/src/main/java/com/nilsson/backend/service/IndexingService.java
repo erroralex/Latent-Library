@@ -223,6 +223,21 @@ public class IndexingService {
                     }
                     return FileVisitResult.CONTINUE;
                 }
+
+                // One unreadable folder or file must not end the whole scan.
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException e) {
+                    logger.warn("Cannot read, skipped: {}", file, e);
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult postVisitDirectory(Path dir, IOException e) {
+                    if (e != null) {
+                        logger.warn("Folder only partly read: {}", dir, e);
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
             });
         } else {
             try (Stream<Path> stream = Files.list(folder.toPath())) {

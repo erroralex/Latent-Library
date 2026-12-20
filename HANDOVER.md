@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 237, frontend 96, Electron 8._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 238, frontend 96, Electron 8._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -80,6 +80,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
   no longer time out. On 5,000 images (9800X3D, `-Xmx2g`): indexed in 32 s (was 232 s), peak
   private 1,190 MB, no warnings. The first scan call takes 4.6 to 6 s (it returned nothing in
   0.04 s before) and a revisit 0.8 s. Checked in the built UI with headless Edge, not Electron.
+- **Unreadable subfolders (unreleased):** a recursive scan skips them and indexes the rest,
+  where one used to stop the whole scan.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.

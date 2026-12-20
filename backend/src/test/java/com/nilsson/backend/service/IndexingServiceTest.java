@@ -12,6 +12,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -82,6 +89,51 @@ class IndexingServiceTest {
 
         verify(dataManager, timeout(5000)).cacheMetadata(eq(imageFile), any(), eq(12345L));
         verify(thumbnailService, timeout(5000)).preloadCache(eq(List.of(imageFile)), anyLong());
+    }
+
+    @Test
+    void indexFolder_ShouldIndexTheRest_WhenASubfolderCannotBeRead(@TempDir Path tempDir) throws Exception {
+        File top = Files.createFile(tempDir.resolve("top.png")).toFile();
+        Path locked = Files.createDirectory(tempDir.resolve("locked"));
+        Path open = Files.createDirectory(tempDir.resolve("open"));
+        File nested = Files.createFile(open.resolve("nested.png")).toFile();
+
+        try (AutoCloseable ignored = denyListing(locked)) {
+            assumeTrue(cannotList(locked), "this user can read any folder");
+
+            indexingService.indexFolder(tempDir.toFile(), true);
+        }
+
+        verify(dataManager).register(top);
+        verify(dataManager).register(nested);
+        verify(statusTracker).startNewScan(2);
+    }
+
+    /** Takes away the right to list the folder, until closed. */
+    private static AutoCloseable denyListing(Path folder) throws IOException {
+        AclFileAttributeView acl = Files.getFileAttributeView(folder, AclFileAttributeView.class);
+        if (acl == null) {
+            Set<PosixFilePermission> before = Files.getPosixFilePermissions(folder);
+            Files.setPosixFilePermissions(folder, Set.of());
+            return () -> Files.setPosixFilePermissions(folder, before);
+        }
+        List<AclEntry> before = acl.getAcl();
+        List<AclEntry> denied = new ArrayList<>(before);
+        denied.add(0, AclEntry.newBuilder()
+                .setType(AclEntryType.DENY)
+                .setPrincipal(acl.getOwner())
+                .setPermissions(AclEntryPermission.LIST_DIRECTORY)
+                .build());
+        acl.setAcl(denied);
+        return () -> acl.setAcl(before);
+    }
+
+    private static boolean cannotList(Path folder) {
+        try (var entries = Files.list(folder)) {
+            return false;
+        } catch (IOException e) {
+            return true;
+        }
     }
 
     @Test
