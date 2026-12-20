@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 253, frontend 99, Electron 17._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 254, frontend 99, Electron 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -125,6 +125,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
   the old build). The 24 left are false positives or deliberate (see the report in
   `docs/sonarqube/`, local). The gate still fails: coverage (only backend is collected) and new
   issues among those 24. `npm run visual` crashed on the current CSS and works again.
+- **Local test images:** `LocalImagesTest` decodes the images in `test-images/` and holds their
+  metadata to `test-images/recorded.json`. The folder is gitignored (not ours to publish), so
+  the test is skipped without it. Record again with `-Dimages.record=true`.
 - README screenshots predate the sort dropdown.
 - AI setup: eight skills in `.agents/skills/` (vendored ones pinned in `skills-lock.json`).
   `.claude/skills` is a gitignored junction to it; recreate it after a fresh clone
