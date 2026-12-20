@@ -4,6 +4,8 @@ import com.nilsson.backend.exception.ApplicationException;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
+import org.flywaydb.core.api.MigrationState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +42,8 @@ public class DatabaseConfig {
     private static final Logger logger = LoggerFactory.getLogger(DatabaseConfig.class);
     private static final String DATA_DIR_NAME = "data";
     private static final String DB_FILE_NAME = "library.db";
+    /** Electron looks for this in the backend output to explain why it did not start. */
+    private static final String TOO_NEW_MARKER = "DATABASE_TOO_NEW";
 
     @Value("${app.data.dir:.}")
     private String appDataDir;
@@ -73,11 +77,27 @@ public class DatabaseConfig {
     @ConditionalOnProperty(name = "spring.flyway.enabled", havingValue = "true", matchIfMissing = true)
     public Flyway flyway(DataSource dataSource) {
         logger.info("Configuring Flyway migrations...");
-        return Flyway.configure()
+        Flyway flyway = Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
                 .baselineOnMigrate(true)
                 .load();
+        refuseNewerDatabase(flyway);
+        return flyway;
+    }
+
+    /**
+     * Flyway accepts a database migrated past the migrations it knows. The queries here would not
+     * know that schema, so it is refused before anything is written.
+     */
+    private void refuseNewerDatabase(Flyway flyway) {
+        for (MigrationInfo migration : flyway.info().all()) {
+            MigrationState state = migration.getState();
+            if (state == MigrationState.FUTURE_SUCCESS || state == MigrationState.FUTURE_FAILED) {
+                throw new ApplicationException(TOO_NEW_MARKER + ": the database is at version "
+                        + migration.getVersion() + ", which a newer version of Latent Library created.");
+            }
+        }
     }
 
     private String resolvePortableDbUrl() {

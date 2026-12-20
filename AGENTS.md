@@ -9,7 +9,8 @@
 - **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 31 (Desktop Shell)
 - **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run dist`
 - **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
-  (CI runs both, see `.github/workflows/ci.yml`)
+  | Electron: `cd electron && npm test`
+  (CI runs all three, see `.github/workflows/ci.yml`)
 - **Run locally:** Backend: `cd backend && ./mvnw spring-boot:run` | Frontend: `cd frontend && npm run dev` | Electron: `cd electron && npm start`
 - **Status:** `HANDOVER.md` (current state, next steps, decisions in force).
 
@@ -20,6 +21,8 @@
   listings; each value matches an index from the `V3` or `V4` migration.
 - **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
 - **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
+- **`isWebLink()` / `isAppUrl()`** (`electron/links.js`): check any URL before it is opened
+  externally or loaded in the window.
 - **`APP_DATA_DIR`** (`logback-spring.xml`): base for any log path inside the data directory.
 - **`frontend/src/components/ds/*`** (`LButton`, `LInput`, `LSwitch`, `LDialog`, ...): Latent
   Design System primitives; prefer them over raw PrimeVue.
@@ -36,6 +39,10 @@
 - **Backend port and auth:** random port per launch plus a handshake token (`data/port.txt`,
   `port:token`). To debug in a plain browser, run with
   `--spring.profiles.active=test --server.port=8099` (skips the handshake interceptor).
+- **New files in `electron/`** must be added to `build.files` in `electron/package.json`, or
+  the packaged app will not start.
+- **`DATABASE_TOO_NEW`** in the backend output (`DatabaseConfig`) is what `electron/main.js`
+  looks for to explain a refused database. Change both together.
 - **Never trust `File.exists()`:** it is a stat, not proof the file opens. Never commit a
   response before you know the body can be produced.
 - **Indexing is fire-and-forget:** `IndexingService.indexFolder()` returns before data is

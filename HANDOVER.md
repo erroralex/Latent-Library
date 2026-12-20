@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-19. Version 1.3.0 released. Tests pass locally: backend 193, frontend 17._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 205, frontend 17, Electron 8._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -55,7 +55,17 @@ Token files and the four vendored skills should be re-vendored as a suite.
   images at 1.8 s without it and 39 ms with it.
 - **Big endian EXIF prompts (unreleased):** JPEG and WebP prompts from A1111 lost their last
   character and garbled characters outside Latin-1. `MetadataService` now decodes them itself.
-- **CI** (`.github/workflows/ci.yml`) and the release workflow have both run successfully
+- **Phase 1 of the fix plan (unreleased)** (`docs/plans/plan-2026-12-20-java-app-fixes.md`,
+  local): the shell opens only web and mail links, blocks navigation away from the backend,
+  stops on an old `port.txt` it cannot delete and waits for the backend on quit. The startup
+  backup survives a quote in the path and a failed run. ComfyUI link loops end. A file that
+  throws an `Error` no longer leaves the status at indexing. A newer database is refused.
+  The loop fix is also committed in the Rust repo. The newer-database dialog was not seen on
+  screen; the refusal and its marker were checked with the jar.
+- **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
+  the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
+  after a scan.
+- **CI** (`.github/workflows/ci.yml`, now with an Electron test job) and the release workflow have both run successfully
   end to end. Release notes are set by hand with `gh release edit`; the workflow only
   generates a default.
 - README screenshots predate the sort dropdown.
@@ -67,34 +77,31 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Make the CI checks required** in branch protection for `main` and `release`; today
+1. **Phase 2 of the fix plan** (take over the Rust frontend). Releasing 1.3.1 first is
+   optional; its note must say that going back to 1.2.2 loses the settings.
+2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
-2. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
+3. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
    set up, but only `stores/browser.js` is covered.
-3. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
+4. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
    and fold it into `npm run lint`.
-4. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
-   `LSwitch`, `LInput`, `LSlider`. Needs step 2 first. `Dialog`, `Card`, `Button` need
+5. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
+   `LSwitch`, `LInput`, `LSlider`. Needs step 3 first. `Dialog`, `Card`, `Button` need
    DS work (`LDialog` has no focus trap or scroll lock) before they can be swapped.
-5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+6. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
 ## 4. Open problems
 
-- **Right-click menus stay on screen** (not released): near the bottom or right edge they were
-  clipped. Checked in the running app.
-- **The single view no longer stays blurry after leaving the grid** (not released): the full image
-  was marked ready only when the selection changed. Checked in the running app.
-- **The filter dropdowns now reload after a scan** (not released): they stayed at "All" after a
-  folder was first indexed. The reload waits for four idle status polls (2 s), because indexing
-  is marked as started only after the folder is listed. Checked in the running app. In the same
-  check the grid was still empty 5 s after the first visit (see the first-visit problem).
 - **Old ComfyUI negative prompts stay hidden until re-extracted:** workflow-only ComfyUI
   images indexed before the fix keep their negative prompt under `Negative Prompt` in
   `image_metadata`. Clearing the metadata cache re-extracts them under `Negative`.
 - **Old big endian prompts stay damaged until re-extracted:** clearing the metadata cache
   re-extracts them.
+- **The splash can stay open:** seen when the app was started from a script, with and
+  without the Phase 1 changes; closing the window then does not quit. Not checked in a
+  normal launch.
 - **Scrolling can stop early:** `findFilesWithFilters` drops files that no longer exist
   after paging, and the frontend treats a short page as the last. Found by reading the
   code, not reproduced.
@@ -119,6 +126,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-20: A database migrated past the newest known migration is refused (Flyway would
+  accept it), because users may move between versions and editions and old queries would
+  write to a schema they do not know.
 - 2026-12-19: CI is one reusable workflow that `build.yml` calls before tagging, so a
   failing test cannot leave a tag or draft release behind.
 - 2026-12-19: Sorting by size uses its own numeric `images.file_size`. The `FileSize`
@@ -154,6 +164,7 @@ Newest first.
 cd frontend && npm run build                      # writes into backend/src/main/resources/static/
 cd backend  && ./mvnw test                        # unit + slice tests
 cd frontend && npm test                           # Vitest (store tests)
+cd electron && npm test                           # node --test (shell helpers)
 cd backend  && ./mvnw clean package -DskipTests   # repackage jar after any frontend build
 cd electron && npm run dist                       # packaged desktop app
 # dev: ./mvnw spring-boot:run | npm run dev | npm start (three terminals)

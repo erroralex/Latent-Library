@@ -50,6 +50,7 @@ let backendPort = null;
 let handshakeToken = null;
 let logStream = null;
 let stopping = false;
+let databaseTooNew = false;
 
 const JAR_NAME = 'backend.jar';
 const SHUTDOWN_TIMEOUT_MS = 5000;
@@ -204,6 +205,8 @@ function startBackend() {
         backendProcess.stdout.on('data', (data) => {
             const msg = data.toString();
             process.stdout.write(`[Backend]: ${msg}`);
+            // Printed by DatabaseConfig when it refuses the database.
+            if (msg.includes('DATABASE_TOO_NEW')) databaseTooNew = true;
             if (logStream) logStream.write(`[Backend]: ${msg}`);
         });
 
@@ -222,6 +225,11 @@ function startBackend() {
             log(`Backend process exited with code ${code}`);
             if (code !== 0 && !mainWindow && !stopping) {
                  if (splashWindow) splashWindow.close();
+                 if (databaseTooNew) {
+                     dialog.showErrorBox("Newer Library", "This library was last opened by a newer version of Latent Library.\n\nUpdate the app to open it. Nothing was changed.");
+                     app.quit();
+                     return;
+                 }
                  dialog.showErrorBox("Startup Error", `Backend exited unexpectedly with code ${code}.\nCheck ${logFile} for details.`);
             }
         });
