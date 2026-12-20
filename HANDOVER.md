@@ -85,13 +85,11 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 1. **Phase 3 of the fix plan** (database and listing bugs). Releasing 1.3.1 first is
    optional; its note must say that going back to 1.2.2 loses the settings.
-2. **Copy the three Phase 2 UI fixes back to the Rust repo** (focus ring, `LDialog`,
-   collection on page load). It has the same bugs.
-3. **Make the CI checks required** in branch protection for `main` and `release`; today
+2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
-4. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
+3. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
    `Dialog`, `Card`, `Button` need DS work (`LDialog` has no focus trap or scroll lock) first.
-5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+4. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
