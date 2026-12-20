@@ -107,6 +107,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **Class data archive (same branch):** it only loaded on the build machine, because it recorded
   absolute paths. The backend is now started with relative ones; checked on Windows with the
   runtime moved and `-Xshare:on`.
+- **AI tagger on the upgrade branch:** tags an image on Windows (checked by hand).
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
