@@ -219,6 +219,7 @@ public class DuplicateService {
                         WHERE %s IS NOT NULL AND %s != 0 AND %s != ''
                         GROUP BY %s HAVING COUNT(*) > 1
                     )
+                    ORDER BY i.file_path
                 """, field, field, field, field, field, field, field);
 
         List<Map<String, Object>> rows = jdbcClient.sql(sql).query().listOfRows();

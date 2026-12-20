@@ -89,4 +89,15 @@ class DuplicateAutoResolveTest {
 
         assertEquals(List.of("/small.png"), trashed());
     }
+
+    @ParameterizedTest(name = "{0} keeps the first path of a tie")
+    @CsvSource({"LATEST_SCANNED", "OLDEST_SCANNED", "BEST_RESOLUTION", "LARGEST_FILESIZE"})
+    void tiesKeepTheFirstPath(String strategy) {
+        add("/b.png", "h", 1_000_000_000_000L, 10, "10x10", "10 B");
+        add("/a.png", "h", 1_000_000_000_000L, 10, "10x10", "10 B");
+
+        service.autoResolveDuplicates(strategy);
+
+        assertEquals(List.of("/b.png"), trashed());
+    }
 }
