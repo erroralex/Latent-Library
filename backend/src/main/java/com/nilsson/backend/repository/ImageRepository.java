@@ -187,6 +187,9 @@ public class ImageRepository {
         if (path == null || path.isBlank()) {
             throw new ValidationException("Path is required for deletion.");
         }
+        jdbcClient.sql("DELETE FROM metadata_fts WHERE rowid IN (SELECT id FROM images WHERE file_path = ?)")
+                .param(path)
+                .update();
         jdbcClient.sql("DELETE FROM images WHERE file_path = ?")
                 .param(path)
                 .update();
@@ -201,6 +204,11 @@ public class ImageRepository {
         for (int i = 0; i < paths.size(); i += batchSize) {
             List<String> batch = paths.subList(i, Math.min(i + batchSize, paths.size()));
             String placeholders = batch.stream().map(p -> "?").collect(Collectors.joining(","));
+            // The search table has no foreign key, so its rows go first, while the ids still resolve.
+            jdbcClient.sql("DELETE FROM metadata_fts WHERE rowid IN "
+                            + "(SELECT id FROM images WHERE file_path IN (" + placeholders + "))")
+                    .params(batch)
+                    .update();
             String sql = "DELETE FROM images WHERE file_path IN (" + placeholders + ")";
             jdbcClient.sql(sql)
                     .params(batch)

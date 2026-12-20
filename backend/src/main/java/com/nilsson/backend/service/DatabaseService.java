@@ -64,6 +64,7 @@ public class DatabaseService {
                     AND id NOT IN (SELECT image_id FROM collection_images)
                 """;
         executeSql(sql, "Unorganized images cleared from index.");
+        executeSql("DELETE FROM metadata_fts WHERE rowid NOT IN (SELECT id FROM images)", "Search index trimmed.");
         executeSql("VACUUM", "Database vacuumed.");
     }
 

@@ -113,7 +113,9 @@ public class FtsService {
         String globalText = (metadataText + " " + tagsText + " " + customText).trim();
         String aiTags = (String) customData.getOrDefault(COL_AI_TAGS, "");
 
-        jdbcClient.sql("INSERT OR REPLACE INTO metadata_fts(image_id, global_text, ai_tags) VALUES (?, ?, ?)")
+        // FTS5 has no unique columns: the rowid is the only key that REPLACE can act on.
+        jdbcClient.sql("INSERT OR REPLACE INTO metadata_fts(rowid, image_id, global_text, ai_tags) VALUES (?, ?, ?, ?)")
+                .param(imageId)
                 .param(imageId)
                 .param(globalText)
                 .param(aiTags)
@@ -139,6 +141,7 @@ public class FtsService {
     public void rebuildFtsIndex() {
         logger.info("Starting full FTS index rebuild...");
         try {
+            jdbcClient.sql("DELETE FROM metadata_fts").update();
             List<Integer> imageIds = jdbcClient.sql("SELECT id FROM images").query(Integer.class).list();
             for (int imageId : imageIds) {
                 updateFtsIndex(imageId);
