@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {EventEmitter} = require('events');
-const {removeStaleFile, stopProcess} = require('./backend-process');
+const {removeStaleFile, stopProcess, jvmArgs, pinJarTimestamps, JAR_TIMESTAMP} = require('./backend-process');
 
 function tempDir(t) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'latent-'));
@@ -79,4 +79,34 @@ test('a process that already exited needs no stopping', async () => {
         kill: () => assert.fail('nothing to kill'),
         timeoutMs: 60000
     });
+});
+
+function extractedApp(t) {
+    const dir = tempDir(t);
+    fs.mkdirSync(path.join(dir, 'lib'));
+    const jars = [path.join(dir, 'backend.jar'), path.join(dir, 'lib', 'spring.jar')];
+    jars.forEach((jar) => fs.writeFileSync(jar, ''));
+    return {jar: jars[0], jars};
+}
+
+test('the backend starts with a 2 GB heap, without an archive if there is none', (t) => {
+    const {jar} = extractedApp(t);
+    assert.deepStrictEqual(jvmArgs(jar), ['-Xmx2g', '-jar', jar]);
+});
+
+test('the class data archive beside the jar is used', (t) => {
+    const {jar} = extractedApp(t);
+    const archive = path.join(path.dirname(jar), 'app.jsa');
+    fs.writeFileSync(archive, '');
+    assert.deepStrictEqual(jvmArgs(jar), ['-Xmx2g', `-XX:SharedArchiveFile=${archive}`, '-jar', jar]);
+});
+
+test('jar timestamps changed by unzipping are put back', (t) => {
+    const {jar, jars} = extractedApp(t);
+    pinJarTimestamps(jar);
+    jars.forEach((file) => assert.strictEqual(fs.statSync(file).mtimeMs, JAR_TIMESTAMP.getTime()));
+});
+
+test('a jar without a lib folder or a missing jar is left alone', (t) => {
+    pinJarTimestamps(path.join(tempDir(t), 'backend.jar'));
 });

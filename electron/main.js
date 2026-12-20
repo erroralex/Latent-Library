@@ -13,18 +13,14 @@ const {spawn} = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const {isWebLink, isAppUrl} = require('./links');
-const {removeStaleFile, stopProcess} = require('./backend-process');
+const {removeStaleFile, stopProcess, jvmArgs, pinJarTimestamps} = require('./backend-process');
 
 // AppImages self-mount to a read-only, ephemeral FUSE mountpoint (e.g.
 // /tmp/.mount_XXXXXX/) at runtime, so app.getPath('exe') points inside that
 // mount rather than at the real file on disk. APPIMAGE is set by the AppImage
-// runtime to the actual .AppImage path, and PORTABLE_EXECUTABLE_DIR is set by
-// electron-builder's Windows portable target. Both must be checked before
-// falling back to app.getPath('exe').
+// runtime to the actual .AppImage path, so it is checked before falling back to
+// app.getPath('exe'), which on Windows (unzipped folder) is the right place.
 function resolveAppDataDir() {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
-        return process.env.PORTABLE_EXECUTABLE_DIR;
-    }
     if (process.env.APPIMAGE) {
         return path.dirname(process.env.APPIMAGE);
     }
@@ -194,8 +190,10 @@ function startBackend() {
             return;
         }
 
+        if (app.isPackaged) pinJarTimestamps(jarPath);
+
         backendProcess = spawn(javaExe, [
-            '-jar', jarPath,
+            ...jvmArgs(jarPath),
             `--app.data.dir=${appDataDir}`
         ], {
             cwd: workingDir,

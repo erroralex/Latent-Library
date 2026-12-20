@@ -11,6 +11,7 @@
   },
   "scripts": {
     "start": "electron .",
+    "runtime": "node scripts/build-runtime.js",
     "test": "node --test links.test.js backend-process.test.js",
     "dist": "electron-builder"
   },
@@ -26,7 +27,7 @@
       "repo": "Latent-Library"
     },
     "win": {
-      "target": "portable",
+      "target": "zip",
       "icon": "../frontend/src/assets/icon.png"
     },
     "linux": {

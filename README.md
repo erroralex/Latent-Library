@@ -79,7 +79,7 @@ A high-performance desktop asset manager built for the AI image generation ecosy
 
 Designed for the privacy-conscious artist, this application operates on a strictly "Local-First" philosophy.
 
-* **Standalone Desktop App:** Runs as a single `.exe` (Windows), `.AppImage` (Linux), or `.dmg` (macOS). No installer required.
+* **Standalone Desktop App:** A `.zip` to unpack (Windows), an `.AppImage` (Linux), or a `.dmg` (macOS). No installer required.
 * **Bundled Runtime:** Includes a self-contained Java 21 environment. No system-wide Java installation is required.
 * **Portable Data:** All data (database, thumbnails, settings) is stored in a local `data/` folder next to the executable, including on macOS (it sits beside the app bundle, not in `~/Library/Application Support`), making it easy to backup or move.
 * **100% Offline / No Telemetry:** There are no "cloud sync" features, analytics, or background API calls. Your prompts and generation data never leave your machine.
@@ -153,10 +153,10 @@ The application is built as a highly concurrent hybrid desktop app, combining a 
 [![Download Latest Release](https://img.shields.io/badge/Download-Latest_Release-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/erroralex/Latent-Library/releases/latest)
 
 1.  **Download** the appropriate file for your OS:
-    *   **Windows:** `Latent Library X.X.X.exe` (portable, no installer)
+    *   **Windows:** `Latent Library-X.X.X-win.zip`. Unpack it into a folder of its own, where you can write (not `Program Files`).
     *   **Linux:** `Latent Library-X.X.X.AppImage` (mark as executable with `chmod +x`)
     *   **macOS:** `Latent Library-X.X.X.dmg`
-2.  **Run** the application. No installation is required.
+2.  **Run** the application (`Latent Library.exe` on Windows). No installation is required.
 3.  **Select a Folder** containing your AI-generated images to start indexing.
 
 > **🍎 macOS Users:**
@@ -176,8 +176,10 @@ The application is built as a highly concurrent hybrid desktop app, combining a 
 ### 🔄 How to Update
 Latent Library is completely portable. To update to a new version without losing your collections, tags, or database:
 1. **Download** the latest release for your OS.
-2. **Replace** your old executable with the new one.
-3. **Keep your `data/` folder intact.** As long as the new executable is placed next to your existing `data/` folder, it will load your existing library automatically.
+2. **Replace** the old version with the new one. On Windows, delete everything in the app folder except `data/`, then unpack the new zip into it.
+3. **Keep your `data/` folder intact.** As long as it sits next to the new executable (`Latent Library.exe` on Windows), your existing library loads automatically.
+
+**Coming from the single `.exe` (1.3.0 or older):** unpack the zip into a new folder and move the `data/` folder that sat beside the old `.exe` into it, beside `Latent Library.exe`, before you start the app.
 
 ---
 

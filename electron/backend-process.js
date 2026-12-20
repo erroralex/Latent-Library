@@ -3,9 +3,47 @@
  * @description Start-up and shutdown helpers for the backend process.
  */
 const fs = require('fs');
+const path = require('path');
 
 /** How long to wait for a killed process to report that it closed. */
 const KILL_GRACE_MS = 2000;
+
+const MAX_HEAP = '-Xmx2g';
+
+/** The class data archive that scripts/build-runtime.js puts beside the jar. */
+const ARCHIVE_NAME = 'app.jsa';
+
+/**
+ * The modification time of every jar in a packaged app. Java ignores the class data archive
+ * if a jar's time differs from the one it had when the archive was made. Even seconds,
+ * because a zip file stores no finer time.
+ */
+const JAR_TIMESTAMP = new Date('2000-01-01T00:00:00Z');
+
+/** The arguments that start the backend jar. Without an archive it starts as usual. */
+function jvmArgs(jarPath) {
+    const archive = path.join(path.dirname(jarPath), ARCHIVE_NAME);
+    const sharing = fs.existsSync(archive) ? [`-XX:SharedArchiveFile=${archive}`] : [];
+    return [MAX_HEAP, ...sharing, '-jar', jarPath];
+}
+
+/**
+ * Sets the jar and its libraries to JAR_TIMESTAMP. Unzipping can shift file times by the time
+ * zone. A file that cannot be changed only costs start-up time, so it is left as it is.
+ */
+function pinJarTimestamps(jarPath) {
+    const libDir = path.join(path.dirname(jarPath), 'lib');
+    const libraries = fs.existsSync(libDir) ? fs.readdirSync(libDir).map((name) => path.join(libDir, name)) : [];
+    for (const file of [jarPath, ...libraries]) {
+        try {
+            if (fs.statSync(file).mtimeMs !== JAR_TIMESTAMP.getTime()) {
+                fs.utimesSync(file, JAR_TIMESTAMP, JAR_TIMESTAMP);
+            }
+        } catch (e) {
+            console.warn(`Cannot set the time of ${file}: ${e.message}`);
+        }
+    }
+}
 
 /** Removes a file left by an earlier run. Throws if it is there and cannot be removed. */
 function removeStaleFile(file) {
@@ -41,4 +79,4 @@ function stopProcess(child, {requestShutdown, kill, timeoutMs}) {
     });
 }
 
-module.exports = {removeStaleFile, stopProcess};
+module.exports = {removeStaleFile, stopProcess, jvmArgs, pinJarTimestamps, JAR_TIMESTAMP};

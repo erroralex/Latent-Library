@@ -98,31 +98,10 @@ jobs:
         working-directory: ./electron
         run: npm ci
 
-      # Prepare the runtime folder structure expected by electron-builder
-      - name: Prepare Runtime Directory
-        shell: bash
-        run: |
-          mkdir -p electron/runtime/app
-          mkdir -p electron/runtime/bin
-          cp backend/target/backend.jar electron/runtime/app/
-
-      # Copy the JRE (Java Runtime Environment) for the specific OS
-      # This ensures the user doesn't need Java installed.
-      - name: Download JRE (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: bash
-        run: |
-          # Use jlink to create a custom runtime image.
-          # We include 'java.se' to ensure all standard modules are present, preventing ClassNotFoundExceptions.
-          # We also include 'jdk.unsupported' and 'jdk.crypto.ec' for library compatibility.
-          "$JAVA_HOME/bin/jlink" --add-modules java.se,jdk.unsupported,jdk.crypto.ec --output electron/runtime/jre --strip-debug --no-man-pages --no-header-files --compress=2
-          cp -r electron/runtime/jre/* electron/runtime/
-
-      - name: Download JRE (Linux/macOS)
-        if: matrix.os != 'windows-latest'
-        run: |
-          $JAVA_HOME/bin/jlink --add-modules java.se,jdk.unsupported,jdk.crypto.ec --output electron/runtime/jre --strip-debug --no-man-pages --no-header-files --compress=2
-          cp -r electron/runtime/jre/* electron/runtime/
+      # A Java runtime (so users need no Java), the extracted jar and its class data archive.
+      - name: Build Runtime Directory
+        working-directory: ./electron
+        run: npm run runtime
 
       - name: Build Electron App
         working-directory: ./electron

@@ -7,7 +7,7 @@
 - **Name:** Latent Library
 - **Purpose:** High-performance local-first desktop asset manager for AI image generation ecosystem with SQLite FTS5 search, Smart Collections, and live hot-folder monitoring.
 - **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 31 (Desktop Shell)
-- **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run dist`
+- **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run runtime && npm run dist`
 - **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
   | Electron: `cd electron && npm test`
   (CI runs all three, see `.github/workflows/ci.yml`)
@@ -53,7 +53,12 @@
   `port:token`). To debug in a plain browser, run with
   `--spring.profiles.active=test --server.port=8099` (skips the handshake interceptor).
 - **New files in `electron/`** must be added to `build.files` in `electron/package.json`, or
-  the packaged app will not start.
+  the packaged app will not start (`scripts/` only builds the package).
+- **Class data archive:** `electron/scripts/build-runtime.js` makes `runtime/app/app.jsa`.
+  Java silently skips it if a jar's modification time differs, so the script and `main.js`
+  both set jars to `JAR_TIMESTAMP` (unzipping shifts times).
+- **No Windows installer:** `data/` sits beside the exe, and an NSIS update empties the
+  install folder. Windows ships as a zip.
 - **`DATABASE_TOO_NEW`** in the backend output (`DatabaseConfig`) is what `electron/main.js`
   looks for to explain a refused database. Change both together.
 - **`metadata_fts`** has no unique columns: write it with `rowid = image_id`, and delete its row

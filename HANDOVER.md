@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 98, Electron 8._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 98, Electron 12._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -87,6 +87,13 @@ Token files and the four vendored skills should be re-vendored as a suite.
   Checked with the packaged jar (folder removed, restart, folder back, restart), not Electron.
 - **Unreadable subfolders (unreleased):** a recursive scan skips them and indexes the rest,
   where one used to stop the whole scan.
+- **Phase 6 of the fix plan (unreleased):** Windows ships as a zip, the backend runs with
+  `-Xmx2g` and a class data archive, and `npm run runtime` (`electron/scripts/`) builds the
+  runtime folder. With 2,000 images the backend starts in 1.1 s (was 2.2 s) and a revisit shows
+  its first thumbnail 1.8 s after launch (was 2.8 s). ONNX Runtime shrank from 87 to 4 MB.
+  Checked on Windows: zip unpacked, archive used, tagger run, app closed. **Not checked:**
+  Linux and macOS packages, and the release workflow. JVM C1 was not adopted (start 0.4 s
+  faster, indexing 30% slower).
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
@@ -102,8 +109,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Phase 6 of the fix plan** (startup and packaging).
-   Releasing 1.3.1 is optional; its note must say that going back to 1.2.2 loses the settings.
+1. **Dry run of the release workflow** before anything is merged into `release`; then check the
+   tagger in the Linux and macOS packages. A release note must say that Windows users move
+   `data/` beside the new exe, and that going back to 1.2.2 loses the settings.
 2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
 3. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
@@ -119,6 +127,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
   `image_metadata`. Clearing the metadata cache re-extracts them under `Negative`.
 - **Old big endian prompts stay damaged until re-extracted:** clearing the metadata cache
   re-extracts them.
+- **Shutting down during indexing logs one error per remaining file** (the database pool closes
+  under the indexer threads). Seen while measuring; harmless as far as the log shows.
+- **Linux and macOS jar times are unverified:** those packages are read-only, so `main.js`
+  cannot restore them. The archive is used only if the packaging keeps the times.
 - **The splash can stay open:** seen when the app was started from a script, with and
   without the Phase 1 changes; closing the window then does not quit. Not checked in a
   normal launch.
@@ -148,6 +160,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-20: Windows ships as a zip, not a portable exe (it unpacked itself on every start) and
+  not an installer (an NSIS update would delete the `data/` folder beside the exe).
 - 2026-12-20: A file that is gone keeps its row (`is_missing`), so ratings, tags and
   collections survive an unplugged drive. Only deleting or renaming inside the app removes a row.
 - 2026-12-20: Cached metadata without a `Model` is still read again on lookup, so a better
@@ -193,7 +207,7 @@ cd backend  && ./mvnw test                        # unit + slice tests
 cd frontend && npm test                           # Vitest (store tests)
 cd electron && npm test                           # node --test (shell helpers)
 cd backend  && ./mvnw clean package -DskipTests   # repackage jar after any frontend build
-cd electron && npm run dist                       # packaged desktop app
+cd electron && npm run runtime && npm run dist     # packaged desktop app (after the jar)
 # dev: ./mvnw spring-boot:run | npm run dev | npm start (three terminals)
 ```
 
