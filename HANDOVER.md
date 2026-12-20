@@ -74,7 +74,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
   `includeAiTags` is ignored and duplicate ties keep the first path. `DataRepairService` cleans
   existing databases at startup (checked with the packaged jar). The listing, exclusion and
   other fixes are not copied to the Rust repo.
-- **Phase 4 of the fix plan (unreleased),** all but decision 5: `/library/scan` registers the
+- **Phase 4 of the fix plan (unreleased):** `/library/scan` registers the
   files before it answers, metadata is read on cores minus 2 threads with one decode per image,
   decodes share a memory budget, the thumbnail preload stops for a newer folder and thumbnails
   no longer time out. On 5,000 images (9800X3D, `-Xmx2g`): indexed in 32 s (was 232 s), peak
@@ -95,8 +95,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Decision 5 of the fix plan** (stop re-reading images without a `Model`): needs a yes, as
-   it replaces an existing test. Then **Phase 5** (deleted and moved files).
+1. **Phase 5 of the fix plan** (deleted and moved files).
    Releasing 1.3.1 is optional; its note must say that going back to 1.2.2 loses the settings.
 2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
@@ -141,6 +140,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-20: Cached metadata without a `Model` is still read again on lookup, so a better
+  parser reaches existing libraries without clearing the cache (the Rust edition does the
+  same). Only the metadata is parsed; the image is not decoded unless a model turns up.
 - 2026-12-20: A database migrated past the newest known migration is refused (Flyway would
   accept it), because users may move between versions and editions and old queries would
   write to a schema they do not know.
