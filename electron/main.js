@@ -8,10 +8,10 @@
  * shutdown of all processes when the application is closed.
  */
 const {app, BrowserWindow, ipcMain, dialog, shell} = require('electron');
-const path = require('path');
-const {spawn} = require('child_process');
-const http = require('http');
-const fs = require('fs');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const http = require('node:http');
+const fs = require('node:fs');
 const {isWebLink, isAppUrl} = require('./links');
 const {macDataRoot} = require('./data-dir');
 const {removeStaleFile, stopProcess, jvmArgs, pinJarTimestamps} = require('./backend-process');
@@ -243,7 +243,7 @@ function startBackend() {
                     const content = fs.readFileSync(portFile, 'utf8').trim();
                     const parts = content.split(':');
                     if (parts.length === 2) {
-                        backendPort = parseInt(parts[0]);
+                        backendPort = Number.parseInt(parts[0]);
                         handshakeToken = parts[1];
                         log(`Backend detected on port: ${backendPort}`);
                         clearInterval(pollInterval);
@@ -349,7 +349,7 @@ function killBackendProcess() {
     if (!backendProcess) return;
     if (process.platform === 'win32') {
         try {
-            const {execSync} = require('child_process');
+            const {execSync} = require('node:child_process');
             execSync(`taskkill /pid ${backendProcess.pid} /f /t`);
         } catch (e) {
             console.error("Failed to kill backend process on Windows:", e);

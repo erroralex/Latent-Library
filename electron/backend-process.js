@@ -2,8 +2,8 @@
  * @file backend-process.js
  * @description Start-up and shutdown helpers for the backend process.
  */
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 /** How long to wait for a killed process to report that it closed. */
 const KILL_GRACE_MS = 2000;

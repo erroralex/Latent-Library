@@ -49,11 +49,16 @@ test('stopping waits for the process to close', async () => {
 
 test('a process that does not close in time is killed', async () => {
     const child = fakeChild();
+    let kills = 0;
     await stopProcess(child, {
         requestShutdown: async () => {},
-        kill: () => child.emit('close', 1),
+        kill: () => {
+            kills++;
+            child.emit('close', 1);
+        },
         timeoutMs: 10
     });
+    assert.strictEqual(kills, 1);
 });
 
 test('a failed shutdown request kills the process at once', async () => {
@@ -110,5 +115,7 @@ test('jar timestamps changed by unzipping are put back', (t) => {
 });
 
 test('a jar without a lib folder or a missing jar is left alone', (t) => {
-    pinJarTimestamps(path.join(tempDir(t), 'backend.jar'));
+    const dir = tempDir(t);
+    assert.doesNotThrow(() => pinJarTimestamps(path.join(dir, 'backend.jar')));
+    assert.deepStrictEqual(fs.readdirSync(dir), []);
 });

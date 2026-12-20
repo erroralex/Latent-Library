@@ -3,8 +3,8 @@
  * @description Where a packaged macOS app keeps its data folder. The executable is inside the
  * app bundle, which an update replaces as a whole, so the data cannot live next to it.
  */
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 function hasLibrary(root) {
     return fs.existsSync(path.join(root, 'data', 'library.db'));
@@ -14,7 +14,7 @@ function isWritable(dir) {
     try {
         fs.accessSync(dir, fs.constants.W_OK);
         return true;
-    } catch (e) {
+    } catch {
         return false;
     }
 }

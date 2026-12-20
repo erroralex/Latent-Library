@@ -3,10 +3,10 @@
  * @description Builds electron/runtime, which electron-builder ships: a Java runtime for this
  * platform, the extracted backend jar and its class data archive. Build the jar first.
  */
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const {execFileSync} = require('child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 const {jvmArgs, pinJarTimestamps} = require('../backend-process');
 
 const electronDir = path.join(__dirname, '..');
