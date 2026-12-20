@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -35,42 +34,41 @@ public class DHashService {
 
     public long calculateDHash(File file) {
         try {
-            BufferedImage rawImage = ImageIO.read(file);
-            if (rawImage == null) {
-                log.debug("Failed to decode image for hashing (unsupported or corrupt): {}", file.getName());
-                return 0;
-            }
-
-            BufferedImage standardImage = new BufferedImage(rawImage.getWidth(), rawImage.getHeight(), BufferedImage.TYPE_INT_RGB);
-            Graphics2D gStandard = standardImage.createGraphics();
-            gStandard.drawImage(rawImage, 0, 0, null);
-            gStandard.dispose();
-
-            BufferedImage resized = new BufferedImage(9, 8, BufferedImage.TYPE_BYTE_GRAY);
-            Graphics2D gResized = resized.createGraphics();
-            gResized.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-            gResized.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-            gResized.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-            gResized.drawImage(standardImage, 0, 0, 9, 8, null);
-            gResized.dispose();
-
-            long hash = 0;
-            for (int y = 0; y < 8; y++) {
-                for (int x = 0; x < 8; x++) {
-                    int leftPixel = resized.getRGB(x, y) & 0xFF;
-                    int rightPixel = resized.getRGB(x + 1, y) & 0xFF;
-
-                    if (leftPixel > rightPixel) {
-                        hash |= (1L << (y * 8 + x));
-                    }
-                }
-            }
-
-            return hash;
+            return ImageDecoder.decode(file, decoded -> calculateDHash(decoded.image()));
         } catch (Exception e) {
             log.debug("Error calculating dHash for file: {} - {}", file.getName(), e.getMessage());
             return 0;
         }
+    }
+
+    /** The hash of an image that is already decoded, as stored (not turned by EXIF). */
+    public long calculateDHash(BufferedImage rawImage) {
+        BufferedImage standardImage = new BufferedImage(rawImage.getWidth(), rawImage.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D gStandard = standardImage.createGraphics();
+        gStandard.drawImage(rawImage, 0, 0, null);
+        gStandard.dispose();
+
+        BufferedImage resized = new BufferedImage(9, 8, BufferedImage.TYPE_BYTE_GRAY);
+        Graphics2D gResized = resized.createGraphics();
+        gResized.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        gResized.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        gResized.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+        gResized.drawImage(standardImage, 0, 0, 9, 8, null);
+        gResized.dispose();
+
+        long hash = 0;
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+                int leftPixel = resized.getRGB(x, y) & 0xFF;
+                int rightPixel = resized.getRGB(x + 1, y) & 0xFF;
+
+                if (leftPixel > rightPixel) {
+                    hash |= (1L << (y * 8 + x));
+                }
+            }
+        }
+
+        return hash;
     }
 }
