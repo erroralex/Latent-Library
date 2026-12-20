@@ -167,9 +167,7 @@ const onContextMenu = async (payload) => {
       label: 'Rename',
       icon: Pencil,
       command: () => openRenameDialog(file.path)
-    });
-
-    items.push({
+    }, {
       label: 'Open in Explorer',
       icon: ExternalLink,
       command: () => openInExplorer(file.path)
@@ -199,7 +197,8 @@ const addToCollection = async (collectionName, paths) => {
       life: 2000
     });
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to add to the collection:', e);
   }
 };
 
@@ -227,7 +226,8 @@ const removeFromCollection = async (collectionName, paths) => {
     });
     store.loadCollection(collectionName);
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to remove from the collection:', e);
   }
 };
 
@@ -235,7 +235,8 @@ const openInExplorer = async (path) => {
   try {
     await api.post('/system/show-in-explorer', null, {params: {path}});
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to open the file location:', e);
   }
 };
 
@@ -266,7 +267,8 @@ const deleteImage = async (paths) => {
     toast.add({severity: 'success', summary: 'Deleted', detail: `Moved ${deletedCount} files to trash`, life: 2000});
 
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to delete:', e);
   }
 };
 
@@ -298,7 +300,8 @@ const performRename = async () => {
     }
 
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to rename:', e);
   }
 };
 

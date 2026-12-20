@@ -3,7 +3,7 @@
  * @file SettingsModal.vue
  * @description Settings modal dialog for Latent Library aligned with the Latent Design System.
  */
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 import { Settings, Palette, SlidersHorizontal, Database, FolderOpen, RefreshCw, Tag, Trash2, Heart } from 'lucide-vue-next';
 
 const props = defineProps({
@@ -40,7 +40,7 @@ const close = () => {
           <Settings :size="18" class="modal-header-icon-ds" />
           <h2 class="modal-title-ds">Settings</h2>
         </div>
-        <button class="win-btn-ds" @click="close" title="Close">
+        <button type="button" class="win-btn-ds" @click="close" title="Close">
           <span>✕</span>
         </button>
       </div>
@@ -77,6 +77,7 @@ const close = () => {
                 <input type="checkbox" :checked="isRecursive"
                        @change="e => emit('update:isRecursive', e.target.checked)" class="sr-only"/>
                 <span class="toggle-track-ds" :class="{ checked: isRecursive }"><span class="toggle-thumb-ds"></span></span>
+                <span class="sr-only">Deep Scan</span>
               </label>
             </div>
             <div class="toggle-row-ds">
@@ -88,6 +89,7 @@ const close = () => {
                 <input type="checkbox" :checked="autoShowLatest"
                        @change="e => emit('update:autoShowLatest', e.target.checked)" class="sr-only"/>
                 <span class="toggle-track-ds" :class="{ checked: autoShowLatest }"><span class="toggle-thumb-ds"></span></span>
+                <span class="sr-only">Auto-Show Latest</span>
               </label>
             </div>
           </div>
@@ -99,16 +101,16 @@ const close = () => {
             <Database :size="12" /> Data Management
           </h3>
           <div class="action-buttons-grid-ds">
-            <button class="action-btn-ds" @click="emit('openDataFolder')">
+            <button type="button" class="action-btn-ds" @click="emit('openDataFolder')">
               <FolderOpen :size="14" /> Open Data Folder
             </button>
-            <button class="action-btn-ds warning" @click="emit('reindex')">
+            <button type="button" class="action-btn-ds warning" @click="emit('reindex')">
               <RefreshCw :size="14" /> Re-index All
             </button>
-            <button class="action-btn-ds danger" @click="emit('clearTags')">
+            <button type="button" class="action-btn-ds danger" @click="emit('clearTags')">
               <Tag :size="14" /> Clear AI Tags
             </button>
-            <button class="action-btn-ds danger" @click="emit('clearDb')">
+            <button type="button" class="action-btn-ds danger" @click="emit('clearDb')">
               <Trash2 :size="14" /> Wipe Database
             </button>
           </div>
@@ -119,7 +121,7 @@ const close = () => {
           <h3 class="modal-section-title-ds">
             <Heart :size="12" /> Support
           </h3>
-          <button class="kofi-btn-ds" @click="openKofi">
+          <button type="button" class="kofi-btn-ds" @click="openKofi">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
               <path
                   d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/>

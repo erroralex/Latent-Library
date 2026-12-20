@@ -28,7 +28,7 @@ const handleClick = (e) => {
 </script>
 
 <template>
-  <button
+  <button type="button"
     class="l-icon-button"
     :class="[variant, size, { disabled }]"
     :disabled="disabled"

@@ -11,7 +11,7 @@ import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
 import ImageSplitViewer from '@/components/ImageSplitViewer.vue';
 import ComparisonMetadataPanel from '@/components/ComparisonMetadataPanel.vue';
-import { Search, Trash2, Check, FastForward, RefreshCw } from 'lucide-vue-next';
+import { Search, Trash2, Check, FastForward } from 'lucide-vue-next';
 
 const toast = useToast();
 const splitViewerRef = ref(null);
@@ -39,14 +39,14 @@ const rightImage = computed(() => currentPair.value ? authenticatedUrl(`/api/ima
 // Resolution" banner agrees with what the BEST_RESOLUTION batch-resolve strategy would pick.
 const parseResolutionPixels = (resolution) => {
   if (!resolution || !resolution.includes('x')) return 0;
-  const [w, h] = resolution.split('x').map((part) => parseInt(part.trim(), 10));
+  const [w, h] = resolution.split('x').map((part) => Number.parseInt(part.trim(), 10));
   return Number.isFinite(w) && Number.isFinite(h) ? w * h : 0;
 };
 
 const parseFileSizeBytes = (size) => {
   if (!size) return 0;
   const clean = size.toUpperCase().replace(/\s/g, '').replace(',', '.');
-  const value = parseFloat(clean);
+  const value = Number.parseFloat(clean);
   if (!Number.isFinite(value)) return 0;
   if (clean.endsWith('MB')) return value * 1024 * 1024;
   if (clean.endsWith('KB')) return value * 1024;

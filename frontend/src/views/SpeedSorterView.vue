@@ -7,7 +7,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import api, { authenticatedUrl } from '@/services/api';
 import LButton from '@/components/ds/LButton.vue';
 import { useToast } from 'primevue/usetoast';
-import { FolderOpen, Zap, Folder, Trash2, RotateCcw, ArrowRight, ArrowLeft } from 'lucide-vue-next';
+import { FolderOpen } from 'lucide-vue-next';
 
 const toast = useToast();
 
@@ -222,7 +222,7 @@ onUnmounted(() => {
     <div class="sorter-bottom-bar p-3 border-round flex justify-content-center align-items-center gap-4 mt-3 flex-shrink-0">
       <div v-for="(target, i) in targets" :key="i" class="flex flex-column align-items-center gap-1">
         <span class="key-badge-ds">Key [{{ i + 1 }}]</span>
-        <button
+        <button type="button"
           class="target-btn-ds text-overflow-ellipsis"
           :class="{ 'target-btn-empty': !target.path }"
           :title="target.path || 'Click to set target folder'"

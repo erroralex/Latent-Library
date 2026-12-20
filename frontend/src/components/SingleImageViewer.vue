@@ -45,10 +45,15 @@ const thumbnailImageUrl = computed(() => {
   return authenticatedUrl(`/api/images/thumbnail?path=${encodeURIComponent(store.selectedFile)}`);
 });
 
+const cursorStyle = () => {
+  if (scale.value <= 1) return 'pointer';
+  return isPanning.value ? 'grabbing' : 'grab';
+};
+
 const imageStyle = computed(() => ({
   transform: `translate(${translate.value.x}px, ${translate.value.y}px) scale(${scale.value})`,
   transition: isPanning.value ? 'none' : 'transform 0.1s ease-out',
-  cursor: scale.value > 1 ? (isPanning.value ? 'grabbing' : 'grab') : 'pointer',
+  cursor: cursorStyle(),
   width: '100%',
   height: '100%',
   objectFit: 'contain'
@@ -194,6 +199,7 @@ onUnmounted(() => {
     >
       <img v-if="thumbnailImageUrl"
            :src="thumbnailImageUrl"
+           alt=""
            class="absolute inset-0 z-0"
            :style="imageStyle"
            decoding="async"
@@ -202,6 +208,7 @@ onUnmounted(() => {
       <img v-if="mainImageUrl"
            :key="mainImageUrl"
            :src="mainImageUrl"
+           alt="Current selection"
            class="absolute inset-0 z-1"
            :class="{ 'opacity-100': isHighResReady, 'opacity-0': !isHighResReady }"
            style="transition: opacity 0.3s ease;"

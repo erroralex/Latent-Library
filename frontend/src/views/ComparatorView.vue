@@ -37,7 +37,7 @@ const fetchMetadata = async (path, target) => {
     const res = await api.get('/images/metadata', { params: { path } });
     if (target === 'A') metaA.value = res.data;
     else metaB.value = res.data;
-  } catch (e) {
+  } catch {
     if (target === 'A') metaA.value = null;
     else metaB.value = null;
   }
@@ -134,7 +134,7 @@ const reset = () => {
         <input type="file" ref="fileInputA" aria-label="Choose image A" class="hidden" accept="image/*" @change="handleFileSelect($event, 'A')" />
 
         <div v-if="imageA" class="w-full h-full absolute top-0 left-0 p-3 pointer-events-none flex align-items-center justify-content-center">
-          <img :src="imageA" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
+          <img :src="imageA" alt="Side A" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
         </div>
         <div v-else class="text-center relative z-1 pointer-events-none">
           <ImageIcon :size="48" class="text-secondary mb-3" />
@@ -156,7 +156,7 @@ const reset = () => {
         <input type="file" ref="fileInputB" aria-label="Choose image B" class="hidden" accept="image/*" @change="handleFileSelect($event, 'B')" />
 
         <div v-if="imageB" class="w-full h-full absolute top-0 left-0 p-3 pointer-events-none flex align-items-center justify-content-center">
-          <img :src="imageB" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
+          <img :src="imageB" alt="Side B" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
         </div>
         <div v-else class="text-center relative z-1 pointer-events-none">
           <ImageIcon :size="48" class="text-secondary mb-3" />

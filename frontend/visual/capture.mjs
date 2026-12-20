@@ -31,7 +31,8 @@ function styles(rootSelector, prefix) {
             parts.unshift(`${node.tagName.toLowerCase()}:${[...node.parentElement.children].indexOf(node)}`)
         }
         const classes = element.getAttribute('class')
-        return `${prefix}${parts.join('>')}${classes ? ` [${classes}]` : ''}`
+        const suffix = classes ? ` [${classes}]` : ''
+        return `${prefix}${parts.join('>')}${suffix}`
     }
     const read = (element, pseudo) => {
         const computed = getComputedStyle(element, pseudo)
@@ -69,8 +70,9 @@ function markInteractive(selector) {
 async function ready(evaluate, path) {
     await sleep(900)
     if (path !== '/') return
-    for (let attempt = 0; !await evaluate(() => document.body.textContent.includes('Indexed:')); attempt++) {
-        if (attempt > 100) throw new Error('the indexing status did not appear')
+    let attempts = 0
+    while (!await evaluate(() => document.body.textContent.includes('Indexed:'))) {
+        if (attempts++ > 100) throw new Error('the indexing status did not appear')
         await sleep(100)
     }
     await sleep(SETTLE_MS)

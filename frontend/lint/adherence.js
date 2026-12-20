@@ -12,9 +12,10 @@ const VENDORED = 'assets/css/latent/'
 
 const COMMENTS = /<!--[\s\S]*?-->|(?<=^|[\s;{}])\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm
 const HEX = /(?<![&\w]|template )#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/gi
-const PX = /\b\d*\.?\d+px\b/g
+const PX = /\b(?:\d+(?:\.\d+)?|\.\d+)px\b/g
 // Sizes and offsets are one-off component dimensions, so px is only counted on these.
-const SCALED = /^(?:(?:padding|margin)(?:-[a-z]+)?|(?:row-|column-)?gap|font-size|(?:border|outline)(?:-[a-z]+)*)$/
+const SPACING = /^(?:(?:padding|margin)(?:-[a-z]+)?|(?:row-|column-)?gap)$/
+const TEXT_AND_LINES = /^(?:font-size|(?:border|outline)(?:-[a-z]+)*)$/
 const DECLARATION = /([a-zA-Z-]+)\s*:\s*([^;{},\n]+)/g
 const FONT = /font-family\s*:\s*([^;}\n]+)/g
 const ALLOWED_FONT = /^(?:var\(\s*--font-|["']?(?:Inter|JetBrains Mono)\b|inherit)/
@@ -46,7 +47,7 @@ function countPx(code) {
   let count = 0
   for (const [, property, value] of code.matchAll(DECLARATION)) {
     const name = property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
-    if (SCALED.test(name)) count += value.match(PX)?.length ?? 0
+    if (SPACING.test(name) || TEXT_AND_LINES.test(name)) count += value.match(PX)?.length ?? 0
   }
   return count
 }

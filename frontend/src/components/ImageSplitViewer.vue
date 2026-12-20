@@ -206,7 +206,7 @@ defineExpose({resetZoom});
             height: (canvasHeight * zoom) + 'px'
          }">
 
-      <img :src="imageB" class="absolute select-none pointer-events-none"
+      <img :src="imageB" alt="Side B" class="absolute select-none pointer-events-none"
            :style="{
               left: (offsetB.x * zoom) + 'px',
               top: (offsetB.y * zoom) + 'px',
@@ -219,7 +219,7 @@ defineExpose({resetZoom});
               width: (splitX * zoom) + 'px',
               height: (canvasHeight * zoom) + 'px'
            }">
-        <img :src="imageA" class="absolute select-none pointer-events-none"
+        <img :src="imageA" alt="Side A" class="absolute select-none pointer-events-none"
              :style="{
                 left: (offsetA.x * zoom) + 'px',
                 top: (offsetA.y * zoom) + 'px',

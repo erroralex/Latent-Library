@@ -40,7 +40,9 @@ const downloadModel = async () => {
     await api.post('/tagger/download');
     modelStatus.value.downloading = true;
     toast.add({ severity: 'info', summary: 'Download Started', detail: 'Downloading WD14 model...', life: 3000 });
-  } catch (e) {}
+  } catch (e) {
+    console.error('Model download could not be started:', e);
+  }
 };
 
 const startTagging = async (single = false) => {
@@ -75,6 +77,7 @@ const startTagging = async (single = false) => {
       }, 8000);
     }
   } catch (e) {
+    console.error('Folder tagging failed:', e);
     isTagging.value = false;
   }
 };
@@ -92,7 +95,7 @@ onUnmounted(() => {
 <template>
   <aside class="tagger-sidebar-ds h-full flex flex-column p-4" style="width: 380px; min-width: 380px;">
     <div class="flex align-items-center justify-content-between mb-4">
-      <button class="icon-btn-ds" title="Close AI Auto-Tagger" @click="store.isTaggerOpen = false">
+      <button type="button" class="icon-btn-ds" title="Close AI Auto-Tagger" @click="store.isTaggerOpen = false">
         <X :size="16" />
       </button>
       <div class="tagger-title-ds flex-grow-1 text-center pr-4">AI Auto-Tagger</div>

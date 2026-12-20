@@ -25,7 +25,7 @@ const selectOption = (val) => {
 
 <template>
   <div class="segmented-control" :class="size">
-    <button
+    <button type="button"
       v-for="opt in options"
       :key="opt.value"
       class="seg-option"

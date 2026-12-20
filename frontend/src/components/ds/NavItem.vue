@@ -18,7 +18,7 @@ const emit = defineEmits(['click']);
 </script>
 
 <template>
-  <button
+  <button type="button"
     class="nav-item"
     :class="{ active }"
     @click="$emit('click', $event)"

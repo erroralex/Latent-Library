@@ -182,9 +182,9 @@ onUnmounted(() => {
               </span>
 
               <div class="flex align-items-center gap-2 ml-2" v-tooltip.bottom="'Include AI Tags in Search'">
-                <InputSwitch v-model="store.includeAiTags" @change="toggleAiTags" class="ai-tags-toggle" />
-                <label class="text-xs font-bold uppercase tracking-wider select-none"
-                       :class="store.includeAiTags ? 'text-primary' : 'text-gray-500'">AI Tags</label>
+                <InputSwitch v-model="store.includeAiTags" @change="toggleAiTags" class="ai-tags-toggle" aria-labelledby="ai-tags-label" />
+                <span id="ai-tags-label" style="cursor: default" class="text-xs font-bold uppercase tracking-wider select-none"
+                       :class="store.includeAiTags ? 'text-primary' : 'text-gray-500'">AI Tags</span>
               </div>
             </div>
 

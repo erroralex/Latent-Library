@@ -23,7 +23,7 @@
  * - **Custom Metadata Editing:** Allows users to override prompts, models, and add personal notes.
  */
 import {useBrowserStore} from '@/stores/browser';
-import {computed, ref, watch} from 'vue';
+import {useId, computed, ref, watch} from 'vue';
 import api from '@/services/api';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
@@ -34,6 +34,8 @@ import Dialog from 'primevue/dialog';
 import LButton from '@/components/ds/LButton.vue';
 import { Copy, X, FolderOpen, Code2, Tags, Pencil, Check, Star } from 'lucide-vue-next';
 import {useToast} from 'primevue/usetoast';
+
+const fieldId = useId();
 
 
 const store = useBrowserStore();
@@ -122,7 +124,7 @@ const formattedRawMeta = computed(() => {
   try {
     const parsed = JSON.parse(meta.value.Raw);
     return JSON.stringify(parsed, null, 2);
-  } catch (e) {
+  } catch {
     return meta.value.Raw;
   }
 });
@@ -152,7 +154,7 @@ const saveMetadata = async () => {
     await store.updateMetadata(editForm.value);
     isEditing.value = false;
     toast.add({severity: 'success', summary: 'Saved', detail: 'Metadata updated successfully', life: 2000});
-  } catch (e) {
+  } catch {
     toast.add({severity: 'error', summary: 'Error', detail: 'Failed to save metadata', life: 3000});
   }
 };
@@ -265,37 +267,37 @@ const cancelEdit = () => {
 
         <div class="grid grid-nogutter gap-3">
           <div class="col-11">
-            <label class="block text-xs text-500 mb-1">Model</label>
-            <InputText :value="meta.custom_model || meta.Model || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-model`">Model</label>
+            <InputText :id="`${fieldId}-model`" :value="meta.custom_model || meta.Model || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Sampler</label>
-            <InputText :value="meta.Sampler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-sampler`">Sampler</label>
+            <InputText :id="`${fieldId}-sampler`" :value="meta.Sampler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Scheduler</label>
-            <InputText :value="meta.Scheduler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-scheduler`">Scheduler</label>
+            <InputText :id="`${fieldId}-scheduler`" :value="meta.Scheduler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-11">
-            <label class="block text-xs text-500 mb-1">Seed</label>
-            <InputText :value="meta.Seed || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-seed`">Seed</label>
+            <InputText :id="`${fieldId}-seed`" :value="meta.Seed || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
 
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">CFG</label>
-            <InputText :value="meta.CFG || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-cfg`">CFG</label>
+            <InputText :id="`${fieldId}-cfg`" :value="meta.CFG || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Steps</label>
-            <InputText :value="meta.Steps || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-steps`">Steps</label>
+            <InputText :id="`${fieldId}-steps`" :value="meta.Steps || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Resolution</label>
-            <InputText :value="meta.Resolution || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-resolution`">Resolution</label>
+            <InputText :id="`${fieldId}-resolution`" :value="meta.Resolution || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Size</label>
-            <InputText :value="meta.FileSize || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-size`">Size</label>
+            <InputText :id="`${fieldId}-size`" :value="meta.FileSize || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
         </div>
 
@@ -459,7 +461,8 @@ const cancelEdit = () => {
   max-height: 60vh;
   overflow-y: auto;
   white-space: pre-wrap;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: anywhere;
   margin: 0;
 }
 </style>

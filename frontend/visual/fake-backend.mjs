@@ -23,30 +23,33 @@ const image = hue => `<svg xmlns="http://www.w3.org/2000/svg" width="400" height
 
 const pairSide = n => ({path: files[n].path, rating: n, metadata})
 
+const ANSWERS = {
+    '/system/last-folder': {path: '/lib/pictures'},
+    '/system/sort': {sort: 'NEWEST'},
+    '/system/theme': {theme: 'neon'},
+    '/system/version': {version: '1.3.0'},
+    '/library/scan': {content: files, last: true, totalPages: 1},
+    '/library/indexing-status': {isIndexing: false, totalFiles: 6, processedFiles: 6},
+    '/images/search': {content: files.slice(0, 3), last: true},
+    '/images/filters': {models: ['flux', 'sdxl'], samplers: ['euler'], loras: ['grain']},
+    '/images/metadata': metadata,
+    '/folders/pinned': [{path: '/lib/pictures', name: 'pictures'}],
+    '/folders/roots': [{path: '/lib', name: 'Library drive'}],
+    '/folders/children': [{path: '/lib/pictures', name: 'pictures', isDirectory: true}],
+    '/tagger/status': {ready: true, downloading: false, progress: 0},
+    '/duplicates/status': {totalImages: 6, missingHashes: 2, duplicatePairs: 1},
+    '/duplicates/pairs': [{left: pairSide(1), right: pairSide(2), distance: 3}],
+    '/speedsorter/config': {inputDir: '/lib/pictures', targets: ['/lib/keep', '', '', '', '']},
+    '/speedsorter/files': files.map(f => f.path)
+}
+
+const collections = [{name: 'Portraits', isSmart: false, previewPaths: [files[0].path, files[1].path]},
+    {name: 'Landscapes', isSmart: true, previewPaths: []}]
+
 /** The answer to one request. */
 function answer(method, path) {
-    if (path === '/system/last-folder') return {path: '/lib/pictures'}
-    if (path === '/system/sort') return {sort: 'NEWEST'}
-    if (path === '/system/theme') return {theme: 'neon'}
-    if (path === '/system/version') return {version: '1.3.0'}
-    if (path === '/library/scan') return {content: files, last: true, totalPages: 1}
-    if (path === '/library/indexing-status') return {isIndexing: false, totalFiles: 6, processedFiles: 6}
-    if (path === '/images/search') return {content: files.slice(0, 3), last: true}
-    if (path === '/images/filters') return {models: ['flux', 'sdxl'], samplers: ['euler'], loras: ['grain']}
-    if (path === '/images/metadata') return metadata
-    if (path === '/collections' && method === 'GET') {
-        return [{name: 'Portraits', isSmart: false, previewPaths: [files[0].path, files[1].path]},
-            {name: 'Landscapes', isSmart: true, previewPaths: []}]
-    }
-    if (path === '/folders/pinned') return [{path: '/lib/pictures', name: 'pictures'}]
-    if (path === '/folders/roots') return [{path: '/lib', name: 'Library drive'}]
-    if (path === '/folders/children') return [{path: '/lib/pictures', name: 'pictures', isDirectory: true}]
-    if (path === '/tagger/status') return {ready: true, downloading: false, progress: 0}
-    if (path === '/duplicates/status') return {totalImages: 6, missingHashes: 2, duplicatePairs: 1}
-    if (path === '/duplicates/pairs') return [{left: pairSide(1), right: pairSide(2), distance: 3}]
-    if (path === '/speedsorter/config') return {inputDir: '/lib/pictures', targets: ['/lib/keep', '', '', '', '']}
-    if (path === '/speedsorter/files') return files.map(f => f.path)
-    return {}
+    if (path === '/collections' && method === 'GET') return collections
+    return ANSWERS[path] ?? {}
 }
 
 export async function startBackend() {
@@ -60,7 +63,7 @@ export async function startBackend() {
         if (url.pathname.startsWith('/api/')) {
             const path = url.pathname.slice(4)
             if (path === '/images/thumbnail' || path === '/images/content') {
-                const hue = [...url.searchParams.get('path') ?? ''].reduce((sum, c) => sum + c.charCodeAt(0), 0) * 47
+                const hue = [...url.searchParams.get('path') ?? ''].reduce((sum, c) => sum + c.codePointAt(0), 0) * 47
                 return send(200, 'image/svg+xml', image(hue % 360))
             }
             if (request.method === 'PATCH' && state.failPatch) return send(500, 'application/json', '{}')

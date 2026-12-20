@@ -23,6 +23,36 @@ import api, {authenticatedUrl, patchImageMetadata} from '../services/api';
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+/** The state field behind each filter. */
+const FILTER_FIELDS = {model: 'selectedModel', sampler: 'selectedSampler', lora: 'selectedLora', rating: 'selectedRating'};
+
+/** Adds the path to the selection, or takes it out again. */
+function toggleSelection(store, path) {
+    if (!store.selectedFiles.has(path)) {
+        store.selectedFiles.add(path);
+        store.selectedFile = path;
+        return;
+    }
+    store.selectedFiles.delete(path);
+    if (store.selectedFile === path) {
+        const next = store.selectedFiles.values().next();
+        store.selectedFile = next.done ? null : next.value;
+    }
+}
+
+/** Adds everything between the current file and the path. Nothing if either is not listed. */
+function selectRange(store, path) {
+    const startIdx = store.files.findIndex(f => f.path === store.selectedFile);
+    const endIdx = store.files.findIndex(f => f.path === path);
+    if (startIdx === -1 || endIdx === -1) return;
+
+    const max = Math.max(startIdx, endIdx);
+    for (let i = Math.min(startIdx, endIdx); i <= max; i++) {
+        store.selectedFiles.add(store.files[i].path);
+    }
+    store.selectedFile = path;
+}
+
 export const useBrowserStore = defineStore('browser', {
     state: () => ({
         files: [],
@@ -101,7 +131,7 @@ export const useBrowserStore = defineStore('browser', {
                     await api.get('/images/filters', {timeout: 2000});
                     return true;
                 } catch (e) {
-                    if (e.response && e.response.status === 401) {
+                    if (e.response?.status === 401) {
                         throw new Error("Security Handshake Failed: Unauthorized.");
                     }
                     await delay(1000);
@@ -122,7 +152,7 @@ export const useBrowserStore = defineStore('browser', {
 
                 try {
                     const res = await api.get('/system/last-folder');
-                    if (res.data && res.data.path) {
+                    if (res.data?.path) {
                         this.lastFolderPath = res.data.path;
                     }
                     if (!collection && res.data?.path) {
@@ -201,7 +231,7 @@ export const useBrowserStore = defineStore('browser', {
             if (this.sortLoaded) return;
             try {
                 const res = await api.get('/system/sort');
-                if (res.data && res.data.sort) {
+                if (res.data?.sort) {
                     this.sortOrder = res.data.sort;
                     this.sortLoaded = true;
                 }
@@ -318,7 +348,7 @@ export const useBrowserStore = defineStore('browser', {
         async loadTheme() {
             try {
                 const res = await api.get('/system/theme');
-                if (res.data && res.data.theme) {
+                if (res.data?.theme) {
                     this.setTheme(res.data.theme, false);
                 }
             } catch (e) {
@@ -602,26 +632,16 @@ export const useBrowserStore = defineStore('browser', {
             this.clearSearch();
         },
 
+        /** A value of null clears the filter. */
         setFilter(type, value) {
-            if (value === null) {
-                if (type === 'model') this.selectedModel = null;
-                if (type === 'sampler') this.selectedSampler = null;
-                if (type === 'lora') this.selectedLora = null;
-                if (type === 'rating') this.selectedRating = null;
+            const field = FILTER_FIELDS[type];
+            if (field) this[field] = value;
 
-                const isAnyFilterActive = this.selectedModel || this.selectedSampler || this.selectedLora || this.selectedRating || this.searchQuery || this.activeCollection;
-
-                if (!isAnyFilterActive && this.lastFolderPath) {
-                    this.loadInitialFolder(this.lastFolderPath);
-                } else {
-                    this.search(this.searchQuery);
-                }
+            const isLastFilterCleared = value === null && !this.searchQuery && !this.activeCollection
+                && !Object.values(FILTER_FIELDS).some((name) => this[name]);
+            if (isLastFilterCleared && this.lastFolderPath) {
+                this.loadInitialFolder(this.lastFolderPath);
             } else {
-                if (type === 'model') this.selectedModel = value;
-                if (type === 'sampler') this.selectedSampler = value;
-                if (type === 'lora') this.selectedLora = value;
-                if (type === 'rating') this.selectedRating = value;
-
                 this.search(this.searchQuery);
             }
         },
@@ -630,29 +650,9 @@ export const useBrowserStore = defineStore('browser', {
             const path = file.path || file;
 
             if (multiSelect) {
-                if (this.selectedFiles.has(path)) {
-                    this.selectedFiles.delete(path);
-                    if (this.selectedFile === path) {
-                        const iterator = this.selectedFiles.values();
-                        const next = iterator.next();
-                        this.selectedFile = next.done ? null : next.value;
-                    }
-                } else {
-                    this.selectedFiles.add(path);
-                    this.selectedFile = path;
-                }
+                toggleSelection(this, path);
             } else if (rangeSelect && this.selectedFile) {
-                const startIdx = this.files.findIndex(f => f.path === this.selectedFile);
-                const endIdx = this.files.findIndex(f => f.path === path);
-
-                if (startIdx !== -1 && endIdx !== -1) {
-                    const min = Math.min(startIdx, endIdx);
-                    const max = Math.max(startIdx, endIdx);
-                    for (let i = min; i <= max; i++) {
-                        this.selectedFiles.add(this.files[i].path);
-                    }
-                    this.selectedFile = path;
-                }
+                selectRange(this, path);
             } else {
                 this.selectedFiles.clear();
                 this.selectedFiles.add(path);
@@ -705,7 +705,7 @@ export const useBrowserStore = defineStore('browser', {
         },
 
         async updateMetadata(payload) {
-            if (!this.currentMetadata || !this.currentMetadata.id) {
+            if (!this.currentMetadata?.id) {
                 console.error("Cannot update metadata: No image ID available.");
                 return;
             }

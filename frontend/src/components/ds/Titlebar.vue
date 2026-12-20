@@ -21,7 +21,7 @@ const checkEngineHealth = async () => {
     } else {
       engineStatus.value = 'starting';
     }
-  } catch (e) {
+  } catch {
     engineStatus.value = 'offline';
   }
 };
@@ -62,13 +62,13 @@ const close = () => {
     </div>
 
     <div class="window-controls no-drag">
-      <button class="win-btn min" title="Minimize" @click="minimize">
+      <button type="button" class="win-btn min" title="Minimize" @click="minimize">
         <svg width="10" height="1" viewBox="0 0 10 1"><rect width="10" height="1" fill="currentColor"/></svg>
       </button>
-      <button class="win-btn max" title="Maximize" @click="maximize">
+      <button type="button" class="win-btn max" title="Maximize" @click="maximize">
         <svg width="9" height="9" viewBox="0 0 9 9" fill="none"><rect x="0.5" y="0.5" width="8" height="8" stroke="currentColor"/></svg>
       </button>
-      <button class="win-btn close" title="Close" @click="close">
+      <button type="button" class="win-btn close" title="Close" @click="close">
         <svg width="9" height="9" viewBox="0 0 9 9"><path d="M0.5 0.5L8.5 8.5M8.5 0.5L0.5 8.5" stroke="currentColor" stroke-width="1.2"/></svg>
       </button>
     </div>

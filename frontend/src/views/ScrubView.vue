@@ -9,7 +9,7 @@ import LButton from '@/components/ds/LButton.vue';
 import LCard from '@/components/ds/LCard.vue';
 import LIconButton from '@/components/ds/LIconButton.vue';
 import { useToast } from 'primevue/usetoast';
-import { Shield, Download, X, Upload } from 'lucide-vue-next';
+import { Shield, Download, X } from 'lucide-vue-next';
 
 const toast = useToast();
 const fileInput = ref(null);
@@ -77,7 +77,7 @@ const scrubAndDownload = async () => {
     link.setAttribute('download', fileName);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
     window.URL.revokeObjectURL(url);
 
     toast.add({ severity: 'success', summary: 'Success', detail: 'Metadata scrubbed & downloaded', life: 3000 });

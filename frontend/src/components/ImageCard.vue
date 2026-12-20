@@ -56,7 +56,7 @@ const onRightClick = (event) => {
         <div class="aspect-ratio-container surface-card flex align-items-center justify-content-center relative h-full">
 
           <template v-if="!isMissing">
-            <img :src="imageUrl" aria-hidden="true" loading="lazy" decoding="async"
+            <img :src="imageUrl" alt="" aria-hidden="true" loading="lazy" decoding="async"
                  class="absolute top-0 left-0 w-full h-full opacity-50"
                  style="object-fit: cover; filter: blur(10px); pointer-events: none;" />
 

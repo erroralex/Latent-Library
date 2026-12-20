@@ -3,7 +3,7 @@
  * @file CollectionsView.vue
  * @description A comprehensive management interface for image collections, supporting static and dynamic (smart) groupings aligned with the Latent Design System.
  */
-import { ref, reactive, onMounted, computed, watch } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import api, { authenticatedUrl } from '@/services/api';
 import { useBrowserStore } from '@/stores/browser';
 import LButton from '@/components/ds/LButton.vue';
@@ -99,7 +99,7 @@ const editCollection = async (name) => {
 
       if (data.filters.rating === '0') selectedRating.value = 0;
       else if (data.filters.rating === 'Any Star Count') selectedRating.value = 'Any Star Count';
-      else selectedRating.value = data.filters.rating ? parseInt(data.filters.rating) : null;
+      else selectedRating.value = data.filters.rating ? Number.parseInt(data.filters.rating) : null;
 
       prompt.value = data.filters.prompt ? data.filters.prompt.join(', ') : '';
     } else {
@@ -304,8 +304,9 @@ onMounted(() => {
 
             <div class="grid grid-nogutter gap-3">
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">Models</label>
+                <span id="collection-models-label" class="field-label-ds block mb-1" style="cursor: default">Models</span>
                 <MultiSelect
+                  aria-labelledby="collection-models-label"
                   v-model="selectedModels"
                   :options="store.availableModels"
                   placeholder="Select Models"
@@ -316,8 +317,9 @@ onMounted(() => {
               </div>
 
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">Samplers</label>
+                <span id="collection-samplers-label" class="field-label-ds block mb-1" style="cursor: default">Samplers</span>
                 <MultiSelect
+                  aria-labelledby="collection-samplers-label"
                   v-model="selectedSamplers"
                   :options="store.availableSamplers"
                   placeholder="Select Samplers"
@@ -328,8 +330,9 @@ onMounted(() => {
               </div>
 
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">LoRAs</label>
+                <span id="collection-loras-label" class="field-label-ds block mb-1" style="cursor: default">LoRAs</span>
                 <MultiSelect
+                  aria-labelledby="collection-loras-label"
                   v-model="selectedLoras"
                   :options="store.availableLoras"
                   placeholder="Select LoRAs"
@@ -340,8 +343,9 @@ onMounted(() => {
               </div>
 
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">Rating</label>
+                <span id="collection-rating-label" class="field-label-ds block mb-1" style="cursor: default">Rating</span>
                 <Dropdown
+                  aria-labelledby="collection-rating-label"
                   v-model="selectedRating"
                   :options="ratingOptions"
                   optionLabel="label"

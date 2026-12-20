@@ -3,11 +3,13 @@
  * @file ComparisonMetadataPanel.vue
  * @description A reusable sidebar component for displaying and comparing image metadata aligned with the Latent Design System.
  */
-import { computed } from 'vue';
+import {useId, computed} from 'vue';
 import InputText from 'primevue/inputtext';
 import LButton from '@/components/ds/LButton.vue';
 import api from '@/services/api';
 import { Folder, Check, Star, Trophy } from 'lucide-vue-next';
+
+const fieldId = useId();
 
 const props = defineProps({
   metadata: { type: Object, required: false },
@@ -71,41 +73,41 @@ const openFileLocation = async () => {
 
       <div class="metadata-grid grid grid-nogutter gap-2 mb-3">
         <div class="col-12">
-          <label class="field-label-ds">Model</label>
-          <InputText :value="metadata.Model || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-model`">Model</label>
+          <InputText :id="`${fieldId}-model`" :value="metadata.Model || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Sampler</label>
-          <InputText :value="metadata.Sampler || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-sampler`">Sampler</label>
+          <InputText :id="`${fieldId}-sampler`" :value="metadata.Sampler || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Scheduler</label>
-          <InputText :value="metadata.Scheduler || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-scheduler`">Scheduler</label>
+          <InputText :id="`${fieldId}-scheduler`" :value="metadata.Scheduler || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Steps</label>
-          <InputText :value="metadata.Steps || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-steps`">Steps</label>
+          <InputText :id="`${fieldId}-steps`" :value="metadata.Steps || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Resolution</label>
-          <InputText :value="metadata.Resolution || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-resolution`">Resolution</label>
+          <InputText :id="`${fieldId}-resolution`" :value="metadata.Resolution || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Size</label>
-          <InputText :value="metadata.FileSize || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-size`">Size</label>
+          <InputText :id="`${fieldId}-size`" :value="metadata.FileSize || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Format</label>
-          <InputText :value="fileFormat" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-format`">Format</label>
+          <InputText :id="`${fieldId}-format`" :value="fileFormat" readonly class="w-full ds-input" />
         </div>
         <div class="col-12">
-          <label class="field-label-ds">Prompt</label>
+          <span class="field-label-ds" style="cursor: default">Prompt</span>
           <div class="ds-box p-2 text-xs line-height-2 select-text overflow-y-auto" style="max-height: 100px;">
             {{ metadata.Prompt || 'No prompt' }}
           </div>
         </div>
         <div class="col-12">
-          <label class="field-label-ds text-danger font-bold">Negative Prompt</label>
+          <span class="field-label-ds text-danger font-bold" style="cursor: default">Negative Prompt</span>
           <div class="ds-box p-2 text-xs line-height-2 select-text overflow-y-auto" style="max-height: 80px;">
             {{ metadata.Negative || 'None' }}
           </div>

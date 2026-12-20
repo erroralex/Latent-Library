@@ -27,7 +27,7 @@ const menuModel = ref([]);
 
 const normalizePath = (p) => {
   if (!p) return '';
-  return p.replace(/\\/g, '/').toLowerCase().replace(/\/$/, '');
+  return p.replaceAll('\\', '/').toLowerCase().replace(/\/$/, '');
 };
 
 const findNodeByPath = (nodesList, path) => {
@@ -196,7 +196,7 @@ const pinNewFolder = async () => {
       await api.post('/folders/pin', null, { params: { path } });
       toast.add({ severity: 'success', summary: 'Pinned', detail: `Folder pinned: ${path}`, life: 2000 });
       await loadTree();
-    } catch (e) {
+    } catch {
       toast.add({ severity: 'error', summary: 'Error', detail: 'Failed to pin folder', life: 3000 });
     }
   }
@@ -284,7 +284,7 @@ onMounted(loadTree);
     <!-- Header -->
     <div class="tree-header p-3 flex align-items-center justify-content-between">
       <span class="tree-header-title">LIBRARY</span>
-      <button class="icon-btn-ds" title="Pin New Folder" @click="pinNewFolder">
+      <button type="button" class="icon-btn-ds" title="Pin New Folder" @click="pinNewFolder">
         <Plus :size="14" />
       </button>
     </div>
