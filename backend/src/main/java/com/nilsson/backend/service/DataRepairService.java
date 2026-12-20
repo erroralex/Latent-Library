@@ -39,7 +39,9 @@ public class DataRepairService {
 
     public void repair() {
         // Rows written without the image id as rowid piled up on every re-index.
-        if (exists("SELECT 1 FROM metadata_fts WHERE rowid IS NOT image_id")) {
+        // Migration V2 recreated the table empty.
+        boolean emptied = !exists("SELECT 1 FROM metadata_fts") && exists("SELECT 1 FROM images");
+        if (emptied || exists("SELECT 1 FROM metadata_fts WHERE rowid IS NOT image_id")) {
             ftsService.rebuildFtsIndex();
         }
     }

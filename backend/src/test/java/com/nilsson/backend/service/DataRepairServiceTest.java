@@ -54,6 +54,14 @@ class DataRepairServiceTest {
     }
 
     @Test
+    @DisplayName("an empty search table is rebuilt when images exist")
+    void rebuildsEmptiedTable() {
+        repair.repair();
+
+        assertEquals(List.of("7:cat"), searchRows());
+    }
+
+    @Test
     @DisplayName("a sound search table is left alone")
     void leavesSoundRows() {
         addSearchRow(7, "untouched");
