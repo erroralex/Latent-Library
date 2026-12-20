@@ -442,7 +442,7 @@ const cancelEdit = () => {
   border-color: var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
 }
 
-.star-btn:focus {
+.star-btn:focus:not(:focus-visible) {
   box-shadow: none !important;
   outline: none !important;
 }

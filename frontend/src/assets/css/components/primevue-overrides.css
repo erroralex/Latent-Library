@@ -4,9 +4,32 @@
  */
 
 /* --- Global Focus & Reset --- */
-*:focus {
+/* No ring or theme shadow after a mouse click. */
+*:focus:not(:focus-visible) {
     outline: none !important;
     box-shadow: none !important;
+}
+
+/* Keyboard ring. Text fields, the tree and the image area draw their own focus or none. */
+:is(button, a[href], summary, input[type="range"], [role="button"], [role="combobox"]):focus-visible {
+    outline: var(--border-width-strong, 2px) solid var(--color-accent-primary, #4FD8D0) !important;
+    outline-offset: calc(-1 * var(--border-width-strong, 2px));
+    box-shadow: none !important;
+}
+
+/* A dropdown's ring goes around the whole control, not only its label. */
+.p-dropdown:has(.p-dropdown-label:focus-visible) {
+    outline: var(--border-width-strong, 2px) solid var(--color-accent-primary, #4FD8D0);
+    outline-offset: calc(-1 * var(--border-width-strong, 2px));
+}
+
+.p-dropdown .p-dropdown-label:focus-visible {
+    outline: none !important;
+}
+
+/* The theme's rings on switches, checkboxes and multiselects are PrimeVue green. */
+:root {
+    --p-focus-ring-color: var(--color-accent-primary, #4FD8D0);
 }
 
 .p-focus, .p-highlight {
