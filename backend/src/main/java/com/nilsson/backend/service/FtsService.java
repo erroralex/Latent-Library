@@ -66,6 +66,7 @@ public class FtsService {
         }
 
         String metadataText = metadataRepository.getMetadata(imageId).entrySet().stream()
+                .filter(entry -> entry.getValue() != null)
                 .map(entry -> {
                     String key = entry.getKey();
                     String value = entry.getValue();
