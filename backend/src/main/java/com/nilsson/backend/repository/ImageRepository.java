@@ -15,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,8 @@ public class ImageRepository {
 
     private static final Logger log = LoggerFactory.getLogger(ImageRepository.class);
     private final JdbcClient jdbcClient;
+    /** No further slash after the folder's own. SQLite counts characters, not Java chars. */
+    private static final String DIRECT_CHILD = " AND instr(substr(file_path, length(?) + 2), '/') = 0";
 
     public ImageRepository(DataSource dataSource) {
         this.jdbcClient = JdbcClient.create(dataSource);
@@ -94,35 +97,38 @@ public class ImageRepository {
      * @return A {@link Page} containing the list of file paths for the requested chunk.
      */
     public Page<String> findPathsByFolder(String folderPath, boolean recursive, Pageable pageable, ImageSort sort) {
-        String normalizedPath = folderPath.replace("\\", "/");
-        String countSql;
-        String querySql;
-        List<Object> params;
-
-        if (recursive) {
-            countSql = "SELECT COUNT(*) FROM images WHERE file_path LIKE ? || '%'";
-            querySql = "SELECT file_path FROM images WHERE file_path LIKE ? || '%' ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
-            params = List.of(normalizedPath, pageable.getPageSize(), pageable.getOffset());
-        } else {
-            String globPattern = normalizedPath + "/*";
-            String excludePattern = normalizedPath + "/*/*";
-            
-            countSql = "SELECT COUNT(*) FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ?";
-            querySql = "SELECT file_path FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ? ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
-            params = List.of(globPattern, excludePattern, pageable.getPageSize(), pageable.getOffset());
+        String folder = folderPath.replace("\\", "/");
+        if (folder.endsWith("/")) {
+            folder = folder.substring(0, folder.length() - 1); // drive and filesystem roots
         }
 
-        Long total = jdbcClient.sql(countSql)
-                .params(recursive ? List.of(normalizedPath) : List.of(params.get(0), params.get(1)))
+        // A range rather than LIKE, so that no character in a folder name is a wildcard.
+        // '0' is the character after '/'.
+        List<Object> params = new ArrayList<>(List.of(folder + "/", folder + "0"));
+
+        Long total = jdbcClient.sql("SELECT COUNT(*) FROM images WHERE file_path >= ? AND file_path < ?"
+                        + (recursive ? "" : DIRECT_CHILD))
+                .params(recursive ? params : append(params, folder))
                 .query(Long.class)
                 .single();
 
+        // The + keeps the range off the file_path index, so the sort index serves ORDER BY.
+        String querySql = "SELECT file_path FROM images WHERE +file_path >= ? AND +file_path < ?"
+                + (recursive ? "" : DIRECT_CHILD) + " ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
+        List<Object> pageParams = recursive ? params : append(params, folder);
+
         List<String> paths = jdbcClient.sql(querySql)
-                .params(params)
+                .params(append(pageParams, pageable.getPageSize(), pageable.getOffset()))
                 .query(String.class)
                 .list();
 
         return new PageImpl<>(paths, pageable, total);
+    }
+
+    private static List<Object> append(List<Object> params, Object... more) {
+        List<Object> all = new ArrayList<>(params);
+        Collections.addAll(all, more);
+        return all;
     }
 
     public int getIdByPath(String path) {
