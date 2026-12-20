@@ -14,8 +14,8 @@ Before you begin, ensure the following are installed and available on your `PATH
 |---|---|---|
 | **JDK** | 21 (Temurin recommended) | Must include `jlink` — full JDK, not just a JRE |
 | **Maven** | 3.9+ | For building the Spring Boot backend |
-| **Node.js** | 20.x | For building the Vue frontend and Electron shell |
-| **npm** | Bundled with Node 20 | Used for all frontend/Electron dependency management |
+| **Node.js** | 22.12 or later (CI uses 24) | For building the Vue frontend and Electron shell |
+| **npm** | Bundled with Node.js | Used for all frontend/Electron dependency management |
 
 > **Temurin JDK 21** is recommended as it is what the official CI pipeline uses.
 > Download it from [adoptium.net](https://adoptium.net).
@@ -28,7 +28,7 @@ Before you begin, ensure the following are installed and available on your `PATH
 Latent-Library/
 ├── backend/        # Spring Boot 3.3 / Java 21 (Maven)
 ├── frontend/       # Vue 3 + Vite
-└── electron/       # Electron 31 shell and packaging config
+└── electron/       # Electron 45 shell and packaging config
 ```
 
 ---

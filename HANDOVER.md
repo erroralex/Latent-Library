@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 98, Electron 12._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 242, frontend 99, Electron 12._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -23,7 +23,7 @@ hot-folder monitoring, and an ONNX-powered WD14 auto-tagger.
 |---|---|---|
 | Backend | Java 21 / Spring Boot 3.3.2 | `backend/` |
 | Frontend | Vue 3 + Vite + PrimeVue 3.53 + Pinia | `frontend/` |
-| Desktop shell | Electron 31 | `electron/` |
+| Desktop shell | Electron 45 | `electron/` |
 | Database | SQLite + Flyway migrations | `backend/data/` |
 
 Repository map:
@@ -94,6 +94,11 @@ Token files and the four vendored skills should be re-vendored as a suite.
   Checked on Windows: zip unpacked, archive used, tagger run, app closed. **Not checked:**
   Linux and macOS packages, and the release workflow. JVM C1 was not adopted (start 0.4 s
   faster, indexing 30% slower).
+- **Electron 45 (branch `upgrade/electron-45`, not merged):** also electron-builder 26 and Node 24
+  in CI. The preload now gives dropped files their path (`File.path` is gone), and the folder
+  dialog remembers its folder for the session. Checked on the packaged Windows app: start,
+  blocked navigation, Comparator metadata, quit. **Not checked:** Linux (now native Wayland),
+  macOS (now 13 or later), the release workflow, the folder dialog and window dragging.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.

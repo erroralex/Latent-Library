@@ -9,7 +9,7 @@
 ![Vue.js](https://img.shields.io/badge/Vue.js-3-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white)
 ![PrimeVue](https://img.shields.io/badge/PrimeVue-3-06C167?style=for-the-badge&logo=primevue&logoColor=white)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
-![Electron](https://img.shields.io/badge/Electron-31-47848F?style=for-the-badge&logo=electron&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron&logoColor=white)
 
 A high-performance desktop asset manager built for the AI image generation ecosystem. It unifies metadata parsing across fragmented formats, providing **SQL-backed search**, **Smart Collections**, **live folder monitoring**, and **AI-powered interrogation** in a modern, multi-themed desktop interface.
 
@@ -117,7 +117,7 @@ Designed for the privacy-conscious artist, this application operates on a strict
 
 ## 💻 System Requirements
 
-* **OS:** Windows 10/11 (64-bit), Linux (AppImage), or macOS (11+).
+* **OS:** Windows 10/11 (64-bit), Linux (AppImage), or macOS (13+).
 * **Memory:** 
   * **Minimum:** 4GB RAM.
   * **Recommended:** 8GB+ RAM (especially when using the AI Auto-Tagger).

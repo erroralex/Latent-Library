@@ -267,11 +267,16 @@ function startBackend() {
 app.on('ready', () => {
     createSplashWindow();
 
+    // The dialog no longer remembers its folder by itself.
+    let lastPickedFolder;
     ipcMain.handle('dialog:openDirectory', async () => {
         const {canceled, filePaths} = await dialog.showOpenDialog(mainWindow, {
-            properties: ['openDirectory']
+            properties: ['openDirectory'],
+            defaultPath: lastPickedFolder
         });
-        return canceled ? null : filePaths[0];
+        if (canceled) return null;
+        lastPickedFolder = filePaths[0];
+        return lastPickedFolder;
     });
 
     ipcMain.on('open-external-link', (event, url) => openExternalLink(url));

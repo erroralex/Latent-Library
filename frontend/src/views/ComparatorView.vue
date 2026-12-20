@@ -60,16 +60,18 @@ const handleDrop = (event, target) => {
 const processFile = (file, target) => {
   try {
     const url = URL.createObjectURL(file);
+    // Electron only reveals a file's path through the preload; a plain browser has none.
+    const path = window.electronAPI?.getPathForFile(file);
     if (target === 'A') {
       if (imageA.value?.startsWith('blob:')) URL.revokeObjectURL(imageA.value);
       imageA.value = url;
-      pathA.value = file.path;
-      fetchMetadata(file.path, 'A');
+      pathA.value = path;
+      fetchMetadata(path, 'A');
     } else {
       if (imageB.value?.startsWith('blob:')) URL.revokeObjectURL(imageB.value);
       imageB.value = url;
-      pathB.value = file.path;
-      fetchMetadata(file.path, 'B');
+      pathB.value = path;
+      fetchMetadata(path, 'B');
     }
   } catch (e) {
     console.error('Failed to process file', e);

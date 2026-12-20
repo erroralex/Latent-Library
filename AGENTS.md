@@ -6,7 +6,7 @@
 
 - **Name:** Latent Library
 - **Purpose:** High-performance local-first desktop asset manager for AI image generation ecosystem with SQLite FTS5 search, Smart Collections, and live hot-folder monitoring.
-- **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 31 (Desktop Shell)
+- **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 45 (Desktop Shell)
 - **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run runtime && npm run dist`
 - **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
   | Electron: `cd electron && npm test`
