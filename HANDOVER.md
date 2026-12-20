@@ -21,7 +21,7 @@ hot-folder monitoring, and an ONNX-powered WD14 auto-tagger.
 
 | Layer | Stack | Location |
 |---|---|---|
-| Backend | Java 21 / Spring Boot 4.1.4 | `backend/` |
+| Backend | Java 21 / Spring Boot 4.2.1 | `backend/` |
 | Frontend | Vue 3 + Vite + PrimeVue 3.53 + Pinia | `frontend/` |
 | Desktop shell | Electron 45 | `electron/` |
 | Database | SQLite + Flyway migrations | `backend/data/` |
@@ -99,9 +99,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
   dialog remembers its folder for the session. Checked on the packaged Windows app: start,
   blocked navigation, Comparator metadata, quit. **Not checked:** Linux (now native Wayland),
   macOS (now 13 or later), the release workflow, the folder dialog and window dragging.
-- **Spring Boot 4.1.4 (branch `upgrade/spring-boot-4`, on top of the Electron branch):** web
+- **Spring Boot 4.2.1 (branch `upgrade/spring-boot-4`, on top of the Electron branch):** web
   JSON is Jackson 3, parsers and `settings.json` stay on Jackson 2 (see `AGENTS.md`). Old and new
-  jars gave the same API responses, except that error bodies omit `"type":"about:blank"`, and the
+  jars gave the same API responses, except that error bodies omit `type` and `instance` (4.1.4
+  comparison for the old jar, then 4.1.4 to 4.2.1), and the
   new jar opens a library the old one made. Packaged Windows app starts and quits cleanly.
 - **Class data archive (same branch):** it only loaded on the build machine, because it recorded
   absolute paths. The backend is now started with relative ones; checked on Windows with the
@@ -135,6 +136,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 4. Open problems
 
+- **macOS keeps `data/` inside the app bundle** (`Contents/MacOS/data`, read from
+  `resolveAppDataDir()`, not tried on a Mac), so replacing the app on update deletes the
+  library. The README now says so; moving the folder is the real fix.
 - **Old ComfyUI negative prompts stay hidden until re-extracted:** workflow-only ComfyUI
   images indexed before the fix keep their negative prompt under `Negative Prompt` in
   `image_metadata`. Clearing the metadata cache re-extracts them under `Negative`.
