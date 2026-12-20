@@ -22,6 +22,12 @@ describe('LDialog', () => {
         return wrapper;
     };
 
+    it('closes on Escape when mounted already open', () => {
+        const wrapper = mountWithApp(LDialog, {props: {title: 'Confirm', visible: true}});
+        pressEscape();
+        expect(wrapper.emitted('close')).toHaveLength(1);
+    });
+
     it('renders into the body only while visible', async () => {
         const wrapper = await open();
         expect(document.body.querySelector('.l-dialog-body').textContent).toBe('Sure?');

@@ -35,7 +35,7 @@ watch(() => props.visible, (val) => {
   } else {
     window.removeEventListener('keydown', handleKeydown);
   }
-});
+}, {immediate: true});
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown);
