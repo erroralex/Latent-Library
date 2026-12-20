@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 205, frontend 17, Electron 8._
+_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 205, frontend 96, Electron 8._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -62,6 +62,12 @@ Token files and the four vendored skills should be re-vendored as a suite.
   throws an `Error` no longer leaves the status at indexing. A newer database is refused.
   The loop fix is also committed in the Rust repo. The newer-database dialog was not seen on
   screen; the refusal and its marker were checked with the jar.
+- **Phase 2 of the fix plan (unreleased):** the frontend is the Rust repo's, except
+  `vite.config.js`, `stores/browser.js` and its test. It brings the new gallery scrolling, side
+  panels that float over the single view, component tests, the design lint, smaller PrimeVue
+  overrides, control labels and `npm run visual`. Added on top: a keyboard focus ring,
+  `LDialog` closing on Escape when mounted open, and `/?collection=X` opening the collection on
+  page load. Checked in Electron with generated images, by script rather than by hand.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
@@ -77,18 +83,15 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Phase 2 of the fix plan** (take over the Rust frontend). Releasing 1.3.1 first is
+1. **Phase 3 of the fix plan** (database and listing bugs). Releasing 1.3.1 first is
    optional; its note must say that going back to 1.2.2 loses the settings.
-2. **Make the CI checks required** in branch protection for `main` and `release`; today
+2. **Copy the three Phase 2 UI fixes back to the Rust repo** (focus ring, `LDialog`,
+   collection on page load). It has the same bugs.
+3. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
-3. **Component tests:** add Vue Test Utils before any large component refactor. Vitest is
-   set up, but only `stores/browser.js` is covered.
-4. **Wire the DS adherence lint:** add an npm script running `_adherence.oxlintrc.json`
-   and fold it into `npm run lint`.
-5. **Shrink `primevue-overrides.css`** by swapping PrimeVue components for `LSelect`,
-   `LSwitch`, `LInput`, `LSlider`. Needs step 3 first. `Dialog`, `Card`, `Button` need
-   DS work (`LDialog` has no focus trap or scroll lock) before they can be swapped.
-6. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+4. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
+   `Dialog`, `Card`, `Button` need DS work (`LDialog` has no focus trap or scroll lock) first.
+5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
@@ -105,17 +108,14 @@ Token files and the four vendored skills should be re-vendored as a suite.
 - **Scrolling can stop early:** `findFilesWithFilters` drops files that no longer exist
   after paging, and the frontend treats a short page as the last. Found by reading the
   code, not reproduced.
-- **A direct page load of `/?collection=X` ends on the last folder.** The view likely mounts
-  before the router has the query. In-app navigation works. Not checked against 1.2.2.
 - **Downgrading loses settings:** 1.2.2 cannot parse the new `sort` field in
   `settings.json` and falls back to defaults. Found by reading the code.
-- **No component tests.** UI changes are still verified by eye against a rebuilt jar.
+- **No test in CI sees layout or CSS.** For CSS changes use `npm run visual`.
+- **The settings window ignores Escape** (it has its own modal, not `LDialog`). As before.
 - **Several repository tests create their own tables**, which can drift from the Flyway
   migrations. Move them onto the real migrations when touching them.
-- **Design-system adherence is not enforced.** Raw hex and magic-px violations keep
-  reappearing.
-- **`primevue-overrides.css`:** 397 lines, 213 `!important`. The slider-handle `#FFFFFF`
-  border is a deliberate raw value (decorative contrast ring, no DS token to adopt).
+- **Design-system violations left** (`frontend/lint/baseline.json`): one-off raw `px`. The
+  design system's generated `_adherence.oxlintrc.json` does not list the newest tokens.
 - **No automated test for the logback data-dir path:** logback initializes before test
   property sources attach. Verified manually (run the packaged jar with a `cwd` different
   from `--app.data.dir` and confirm `app.log` lands under the latter).

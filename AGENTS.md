@@ -28,6 +28,13 @@
   Design System primitives; prefer them over raw PrimeVue.
 - **`UserDataManager.recordFileStats(file)`**: stores a file's modified time and size.
   Call it wherever a file is registered or seen changed, or date and size sorts go stale.
+- **`galleryWindow()` / `menuPosition()`** (`frontend/src/composables/`): which gallery rows to
+  render, and where a context menu goes so that it stays on screen.
+- **`mountWithApp()`** (`frontend/src/test/mount.js`): mounts a component with Pinia and PrimeVue
+  in tests; the test file needs `// @vitest-environment happy-dom`.
+- **`frontend/visual/compare.mjs`** (`npm run visual`): shows what a CSS change did to the app
+  (computed styles of the screens in `visual/scenes.mjs`, fake backend, headless Edge). It reads
+  the built bundle, so run `npm run build` first. Component tests cannot see CSS.
 - **`store.refreshNav()`** (`stores/browser.js`): refreshes the sidebar folder/collection tree.
 
 ## Key architecture facts
@@ -64,6 +71,16 @@
 - **CSS tokens:** `assets/css/latent/tokens/*` are vendored from the Latent Design System. Fix
   gaps upstream, then re-vendor; never patch the local copy. Always write
   `var(--token, current-value)`; an undefined custom property fails silently.
+- **Design system adherence** is checked by `frontend/lint/adherence.js` inside `npm test`
+  (raw colors, fonts, unknown tokens, missing fallbacks, and raw `px` on spacing, radius, font
+  size and borders). `lint/baseline.json` holds the existing violations per file; counts may only
+  go down. After fixing some, run `npm run lint:baseline`. Never regenerate it to let a new
+  violation through.
+- **Keyboard focus:** the ring is set in `primevue-overrides.css` for buttons, links, sliders and
+  dropdowns. Text fields and the tree draw their own. Never remove outlines on bare `*:focus`.
+- **Page load:** components mount before the router has read the address. Await
+  `router.isReady()` before using `route.query`. `store.initialize(collection)` (called by
+  `App.vue`) opens that collection instead of the last folder.
 - **Lucide icons** must keep `.lucide { flex: 0 0 auto; }` in `base.css`, or flex padding
   shrinks them.
 - **Pinia has no compile-time check** on action names (no TypeScript). After renaming an

@@ -21,8 +21,10 @@ const store = useBrowserStore();
 
 useUiZoom();
 
-onMounted(() => {
-  store.initialize();
+onMounted(async () => {
+  // The address is not read yet when the app mounts.
+  await router.isReady();
+  store.initialize(route.query.collection);
 });
 </script>
 

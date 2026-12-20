@@ -214,3 +214,22 @@ describe('filters', () => {
         expect(store.availableModels).toEqual(['All', 'flux']);
     });
 });
+
+describe('initialize', () => {
+    afterEach(() => {
+        clearInterval(store.refreshInterval);
+        clearInterval(store.indexingPollInterval);
+    });
+
+    it('opens the given collection instead of the last folder', async () => {
+        const answer = api.get.getMockImplementation();
+        api.get.mockImplementation(async (url, config) =>
+            url === '/system/last-folder' ? {data: {path: LIB}} : answer(url, config));
+
+        await store.initialize('Portraits');
+
+        expect(store.activeCollection).toBe('Portraits');
+        expect(scans()).toEqual([]);
+        expect(store.lastFolderPath).toBe(LIB);
+    });
+});

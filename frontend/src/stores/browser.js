@@ -111,7 +111,8 @@ export const useBrowserStore = defineStore('browser', {
             throw new Error('Backend connection timeout: Server failed to start.');
         },
 
-        async initialize() {
+        /** `collection` is the one the page was opened with; it is shown instead of the last folder. */
+        async initialize(collection) {
             this.isLoading = true;
             this.backendError = false;
             try {
@@ -124,11 +125,14 @@ export const useBrowserStore = defineStore('browser', {
                     const res = await api.get('/system/last-folder');
                     if (res.data && res.data.path) {
                         this.lastFolderPath = res.data.path;
+                    }
+                    if (!collection && res.data?.path) {
                         await this.loadInitialFolder(this.lastFolderPath);
                     }
                 } catch (e) {
                     console.warn("Failed to load last folder setting", e);
                 }
+                if (collection) await this.loadCollection(collection);
 
                 this.startAutoRefresh();
                 this.startIndexingPoll();

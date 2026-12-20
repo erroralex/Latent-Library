@@ -302,8 +302,13 @@ const performRename = async () => {
   }
 };
 
+// On a page load the view mounts before the router has read the address.
+let addressRead = false;
+
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown);
+  await router.isReady();
+  addressRead = true;
 
   if (route.query.collection) {
     if (store.availableModels.length === 0) {
@@ -323,7 +328,7 @@ onUnmounted(() => {
 });
 
 watch(() => route.query.collection, async (newCollection) => {
-  if (newCollection) {
+  if (addressRead && newCollection) {
     await store.loadCollection(newCollection);
   }
 });
