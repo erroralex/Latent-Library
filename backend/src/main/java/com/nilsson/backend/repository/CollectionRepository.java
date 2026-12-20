@@ -1,7 +1,7 @@
 package com.nilsson.backend.repository;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import com.nilsson.backend.exception.ApplicationException;
 import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.CreateCollectionRequest;
@@ -47,11 +47,11 @@ public class CollectionRepository {
     private static final String SELECT_COLLECTION_ID_BY_NAME = "SELECT id FROM collections WHERE name = ?";
     private static final String COLLECTION_NOT_FOUND_PREFIX = "Collection not found: ";
     private final JdbcClient jdbcClient;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public CollectionRepository(DataSource dataSource, ObjectMapper objectMapper) {
+    public CollectionRepository(DataSource dataSource, JsonMapper jsonMapper) {
         this.jdbcClient = JdbcClient.create(dataSource);
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     public List<String> getAllNames() {
@@ -73,8 +73,8 @@ public class CollectionRepository {
                     CreateCollectionRequest.CollectionFilters filters = null;
                     if (filtersJson != null && !filtersJson.isBlank()) {
                         try {
-                            filters = objectMapper.readValue(filtersJson, CreateCollectionRequest.CollectionFilters.class);
-                        } catch (JsonProcessingException e) {
+                            filters = jsonMapper.readValue(filtersJson, CreateCollectionRequest.CollectionFilters.class);
+                        } catch (JacksonException e) {
                             logger.error("Failed to parse filters for collection: {}", colName, e);
                             throw new ApplicationException("Error reading collection filter data from database", e);
                         }
@@ -92,8 +92,8 @@ public class CollectionRepository {
         String filtersJson = null;
         if (isSmart && filters != null) {
             try {
-                filtersJson = objectMapper.writeValueAsString(filters);
-            } catch (JsonProcessingException e) {
+                filtersJson = jsonMapper.writeValueAsString(filters);
+            } catch (JacksonException e) {
                 logger.error("Error serializing collection filters for collection: {}", name, e);
                 throw new ApplicationException("Failed to process collection filter parameters", e);
             }
@@ -118,8 +118,8 @@ public class CollectionRepository {
         String filtersJson = null;
         if (isSmart && filters != null) {
             try {
-                filtersJson = objectMapper.writeValueAsString(filters);
-            } catch (JsonProcessingException e) {
+                filtersJson = jsonMapper.writeValueAsString(filters);
+            } catch (JacksonException e) {
                 logger.error("Error serializing collection filters for collection: {}", newName, e);
                 throw new ApplicationException("Failed to process collection filter parameters", e);
             }

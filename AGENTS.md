@@ -6,7 +6,7 @@
 
 - **Name:** Latent Library
 - **Purpose:** High-performance local-first desktop asset manager for AI image generation ecosystem with SQLite FTS5 search, Smart Collections, and live hot-folder monitoring.
-- **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 45 (Desktop Shell)
+- **Stack:** Java 21 / Spring Boot 4.1 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 45 (Desktop Shell)
 - **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run runtime && npm run dist`
 - **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
   | Electron: `cd electron && npm test`
@@ -45,6 +45,10 @@
 
 ## Key architecture facts
 
+- **Two Jacksons:** the web layer and `CollectionRepository` use Jackson 3 (`tools.jackson`,
+  inject `JsonMapper`, with `spring.jackson.use-jackson2-defaults=true`). The metadata parsers
+  and `JsonSettingsService` stay on Jackson 2 (`com.fasterxml`): in 3, reading a node as the
+  wrong type throws, which would silently lose metadata. Never pass one's types to the other.
 - **Stale JAR:** `backend/target/backend.jar` bundles the frontend as of the last
   `mvn package`. After `npm run build`, run `cd backend && ./mvnw clean package -DskipTests`
   or Electron serves the old UI. `backend/src/main/resources/static/` is the built frontend
@@ -236,7 +240,8 @@
 > Skill: `.agents/skills/java-springboot/` covers these rules in depth; invoke it for
 > non-trivial Spring work.
 
-- Spring Boot **3.x**: imports are `jakarta.*`, never `javax.*`. Don't apply Boot 2
+- Spring Boot **4.x**: imports are `jakarta.*`, never `javax.*`. Tests use `@MockitoBean`,
+  not `@MockBean`. Don't apply Boot 2
   idioms (e.g. `WebSecurityConfigurerAdapter` is gone; use a `SecurityFilterChain` bean).
 - Package by feature (`com.app.order`, `com.app.user`), not by layer.
 - Constructor injection only, dependencies `private final`. No `@Autowired` on fields.

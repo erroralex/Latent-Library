@@ -5,7 +5,7 @@
 # Latent Library
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
 ![Vue.js](https://img.shields.io/badge/Vue.js-3-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white)
 ![PrimeVue](https://img.shields.io/badge/PrimeVue-3-06C167?style=for-the-badge&logo=primevue&logoColor=white)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
@@ -130,7 +130,7 @@ Designed for the privacy-conscious artist, this application operates on a strict
 
 The application is built as a highly concurrent hybrid desktop app, combining a resilient Spring Boot backend with a strict lazy-loading Vue.js frontend, packaged via Electron.
 
-* **Backend (Java 21 + Spring Boot 3.3):**
+* **Backend (Java 21 + Spring Boot 4.1):**
   * **SQLite + FTS5:** High-performance local indexing and relational storage.
   * **Virtual Threads:** Optimized for heavy I/O tasks (file scanning and metadata extraction).
   * **ONNX Runtime:** Local execution of AI models with automated native resource management and idle-eviction.

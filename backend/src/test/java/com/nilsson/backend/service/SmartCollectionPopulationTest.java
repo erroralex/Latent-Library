@@ -1,6 +1,6 @@
 package com.nilsson.backend.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.nilsson.backend.model.CreateCollectionRequest;
 import com.nilsson.backend.repository.CollectionRepository;
 import com.nilsson.backend.repository.SearchRepository;
@@ -30,7 +30,7 @@ class SmartCollectionPopulationTest {
                 .sql("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2101) "
                         + "INSERT INTO images(file_path, rating) SELECT '/lib/' || i || '.png', 5 FROM n")
                 .update();
-        CollectionRepository collections = new CollectionRepository(dataSource, new ObjectMapper());
+        CollectionRepository collections = new CollectionRepository(dataSource, new JsonMapper());
         CollectionService service = new CollectionService(collections, new SearchRepository(dataSource));
 
         service.createCollection(new CreateCollectionRequest("Stars", true,

@@ -1,6 +1,6 @@
 package com.nilsson.backend.repository;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.nilsson.backend.model.CreateCollectionRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,7 +38,7 @@ class CollectionRepositoryTest {
 
     private CollectionRepository repository;
     private ImageRepository imageRepository;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = new JsonMapper();
 
     @BeforeEach
     void setUp(@TempDir Path tempDir) throws Exception {

@@ -26,7 +26,7 @@ Before you begin, ensure the following are installed and available on your `PATH
 
 ```
 Latent-Library/
-├── backend/        # Spring Boot 3.3 / Java 21 (Maven)
+├── backend/        # Spring Boot 4.1 / Java 21 (Maven)
 ├── frontend/       # Vue 3 + Vite
 └── electron/       # Electron 45 shell and packaging config
 ```
