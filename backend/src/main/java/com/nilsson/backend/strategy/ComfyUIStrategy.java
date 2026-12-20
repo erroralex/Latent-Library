@@ -99,6 +99,12 @@ public class ComfyUIStrategy implements MetadataStrategy {
             "video save", "save", "preview", "image save"
     );
 
+    /** Longest chain of links that is followed. */
+    private static final int MAX_DEPTH = 50;
+
+    /** Most links one search follows. Shared inputs would otherwise multiply the paths to walk. */
+    private static final int MAX_VISITS = 10_000;
+
     private static final Pattern LORA_TAG_PATTERN =
             Pattern.compile("<lora:([^:>]+)(?::([^:>]+))?[^>]*>");
 
@@ -132,6 +138,29 @@ public class ComfyUIStrategy implements MetadataStrategy {
 
     private boolean isNodeId(String key) {
         return key.matches("\\d+");
+    }
+
+    /**
+     * One search through the links of a workflow. Workflows can contain loops, so a node already
+     * on the current path is not entered again.
+     */
+    private static final class Walk {
+        private final Set<JsonNode> path = Collections.newSetFromMap(new IdentityHashMap<>());
+        private int visitsLeft = MAX_VISITS;
+
+        Walk(JsonNode start) {
+            path.add(start);
+        }
+
+        boolean enter(JsonNode node) {
+            if (visitsLeft <= 0 || !path.add(node)) return false;
+            visitsLeft--;
+            return true;
+        }
+
+        void leave(JsonNode node) {
+            path.remove(node);
+        }
     }
 
     private void processApiWorkflow(JsonNode root, Map<String, String> results) {
@@ -231,7 +260,7 @@ public class ComfyUIStrategy implements MetadataStrategy {
         for (JsonNode node : nodes) {
             String type = getNodeType(node).toLowerCase();
             if (OUTPUT_NODE_TYPES.stream().anyMatch(type::contains) && isNodeActive(node)) {
-                JsonNode sourceSampler = traceBackToSampler(node, nodeMap, linkMap, 0);
+                JsonNode sourceSampler = traceBackToSampler(node, nodeMap, linkMap, new Walk(node), 0);
                 if (sourceSampler != null) {
                     long steps = resolveNumericParam(sourceSampler, "steps", nodeMap, linkMap);
                     if (steps == -1) steps = extractStepsFromWidgets(sourceSampler.get("widgets_values"));
@@ -322,8 +351,8 @@ public class ComfyUIStrategy implements MetadataStrategy {
         }
     }
 
-    private JsonNode traceBackToSampler(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, int depth) {
-        if (depth > 50) return null;
+    private JsonNode traceBackToSampler(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
+        if (depth > MAX_DEPTH) return null;
         String type = getNodeType(node).toLowerCase();
 
         if ((type.contains("sampler") || type.contains("clownshark")) && !type.contains("detailer") && !type.contains("upscale")) {
@@ -340,8 +369,9 @@ public class ComfyUIStrategy implements MetadataStrategy {
                     int linkId = input.get("link").asInt();
                     if (linkMap.containsKey(linkId)) {
                         JsonNode source = nodeMap.get(linkMap.get(linkId));
-                        if (source != null && isNodeActive(source)) {
-                            JsonNode found = traceBackToSampler(source, nodeMap, linkMap, depth + 1);
+                        if (source != null && isNodeActive(source) && walk.enter(source)) {
+                            JsonNode found = traceBackToSampler(source, nodeMap, linkMap, walk, depth + 1);
+                            walk.leave(source);
                             if (found != null) return found;
                         }
                     }
@@ -352,15 +382,15 @@ public class ComfyUIStrategy implements MetadataStrategy {
     }
 
     private void extractPromptsGraph(JsonNode sampler, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Map<String, String> results) {
-        String pos = traceInputToText(sampler, "positive", nodeMap, linkMap, 0);
+        String pos = traceInputToText(sampler, "positive", nodeMap, linkMap, new Walk(sampler), 0);
         if (pos != null && !pos.isEmpty()) results.put("Prompt", pos);
 
-        String neg = traceInputToText(sampler, "negative", nodeMap, linkMap, 0);
+        String neg = traceInputToText(sampler, "negative", nodeMap, linkMap, new Walk(sampler), 0);
         if (neg != null && !neg.isEmpty()) results.put("Negative", neg);
     }
 
-    private String traceInputToText(JsonNode node, String inputNameMatch, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, int depth) {
-        if (depth > 50 || !node.has("inputs")) return null;
+    private String traceInputToText(JsonNode node, String inputNameMatch, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
+        if (depth > MAX_DEPTH || !node.has("inputs")) return null;
 
         for (JsonNode input : node.get("inputs")) {
             String name = input.get("name").asText().toLowerCase();
@@ -376,19 +406,20 @@ public class ComfyUIStrategy implements MetadataStrategy {
 
                 String type = getNodeType(source);
                 if (type.contains("cliptextencode") || type.contains("prompt"))
-                    return resolveNodeText(source, nodeMap, linkMap, 0);
+                    return resolveNodeText(source, nodeMap, linkMap, walk, 0);
 
                 if (PASSTHROUGH_TYPES.stream().anyMatch(type::contains) || type.contains("combine") || type.contains("average")
                         || type.contains("cond") || type.contains("concat") || type.contains("jps") || type.contains("text")) {
 
-                    String res = traceInputToText(source, "conditioning", nodeMap, linkMap, depth + 1);
-                    if (res == null) res = traceInputToText(source, "average", nodeMap, linkMap, depth + 1);
-                    if (res == null) res = traceInputToText(source, "string", nodeMap, linkMap, depth + 1);
-                    if (res == null) res = traceInputToText(source, "text", nodeMap, linkMap, depth + 1);
-                    if (res == null) res = traceInputToText(source, "", nodeMap, linkMap, depth + 1);
+                    if (!walk.enter(source)) continue;
+                    String res = traceInputToText(source, "conditioning", nodeMap, linkMap, walk, depth + 1);
+                    if (res == null) res = traceInputToText(source, "average", nodeMap, linkMap, walk, depth + 1);
+                    if (res == null) res = traceInputToText(source, "string", nodeMap, linkMap, walk, depth + 1);
+                    if (res == null) res = traceInputToText(source, "text", nodeMap, linkMap, walk, depth + 1);
+                    if (res == null) res = traceInputToText(source, "", nodeMap, linkMap, walk, depth + 1);
+                    String selfText = res != null ? null : resolveNodeText(source, nodeMap, linkMap, walk, 0);
+                    walk.leave(source);
                     if (res != null) return res;
-
-                    String selfText = resolveNodeText(source, nodeMap, linkMap, 0);
                     if (selfText != null && !selfText.isEmpty()) return selfText;
                 }
             }
@@ -396,11 +427,11 @@ public class ComfyUIStrategy implements MetadataStrategy {
         return null;
     }
 
-    private String resolveNodeText(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, int depth) {
-        if (depth > 50) return null;
+    private String resolveNodeText(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
+        if (depth > MAX_DEPTH) return null;
         String type = getNodeType(node).toLowerCase();
 
-        if (type.contains("concat") || type.contains("jps")) return resolveStringSource(node, nodeMap, linkMap, depth);
+        if (type.contains("concat") || type.contains("jps")) return resolveStringSource(node, nodeMap, linkMap, walk, depth);
 
         if (node.has("inputs")) {
             for (JsonNode input : node.get("inputs")) {
@@ -413,8 +444,9 @@ public class ComfyUIStrategy implements MetadataStrategy {
                     int linkId = input.get("link").asInt();
                     if (linkMap.containsKey(linkId)) {
                         JsonNode source = nodeMap.get(linkMap.get(linkId));
-                        if (source != null && isNodeActive(source)) {
-                            String resolved = resolveStringSource(source, nodeMap, linkMap, depth + 1);
+                        if (source != null && isNodeActive(source) && walk.enter(source)) {
+                            String resolved = resolveStringSource(source, nodeMap, linkMap, walk, depth + 1);
+                            walk.leave(source);
                             if (resolved != null && !resolved.isEmpty()) return resolved;
                         }
                     }
@@ -437,7 +469,8 @@ public class ComfyUIStrategy implements MetadataStrategy {
         return null;
     }
 
-    private String resolveStringSource(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, int depth) {
+    private String resolveStringSource(JsonNode node, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
+        if (depth > MAX_DEPTH) return "";
         String type = getNodeType(node).toLowerCase();
 
         if (type.contains("concat") || type.contains("jps") || type.contains("combin")) {
@@ -461,8 +494,10 @@ public class ComfyUIStrategy implements MetadataStrategy {
                     int linkId = input.get("link").asInt();
                     if (linkMap.containsKey(linkId)) {
                         JsonNode linkedNode = nodeMap.get(linkMap.get(linkId));
-                        if (linkedNode != null)
-                            resolvedPart = resolveStringSource(linkedNode, nodeMap, linkMap, depth + 1);
+                        if (linkedNode != null && walk.enter(linkedNode)) {
+                            resolvedPart = resolveStringSource(linkedNode, nodeMap, linkMap, walk, depth + 1);
+                            walk.leave(linkedNode);
+                        }
                     }
                 }
 
@@ -480,10 +515,7 @@ public class ComfyUIStrategy implements MetadataStrategy {
             return sb.toString().trim();
         }
 
-        if (PASSTHROUGH_TYPES.stream().anyMatch(type::contains) || type.contains("string") || type.contains("text")) {
-            return resolveNodeText(node, nodeMap, linkMap, depth);
-        }
-        return resolveNodeText(node, nodeMap, linkMap, depth);
+        return resolveNodeText(node, nodeMap, linkMap, walk, depth);
     }
 
     private void processGlobalSeedMap(JsonNode seedWidgets, JsonNode nodes, Map<String, String> results) {
