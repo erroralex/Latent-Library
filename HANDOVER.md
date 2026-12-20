@@ -94,21 +94,21 @@ Token files and the four vendored skills should be re-vendored as a suite.
   Checked on Windows: zip unpacked, archive used, tagger run, app closed. **Not checked:**
   Linux and macOS packages, and the release workflow. JVM C1 was not adopted (start 0.4 s
   faster, indexing 30% slower).
-- **Electron 45 (branch `upgrade/electron-45`, not merged):** also electron-builder 26 and Node 24
+- **Electron 45 (unreleased):** also electron-builder 26 and Node 24
   in CI. The preload now gives dropped files their path (`File.path` is gone), and the folder
   dialog remembers its folder for the session. Checked on the packaged Windows app: start,
   blocked navigation, Comparator metadata, quit. **Not checked:** Linux (now native Wayland),
   macOS (now 13 or later), the release workflow, the folder dialog and window dragging.
-- **Spring Boot 4.2.1 (branch `upgrade/spring-boot-4`, on top of the Electron branch):** web
+- **Spring Boot 4.2.1 (unreleased):** web
   JSON is Jackson 3, parsers and `settings.json` stay on Jackson 2 (see `AGENTS.md`). Old and new
   jars gave the same API responses, except that error bodies omit `type` and `instance` (4.1.4
   comparison for the old jar, then 4.1.4 to 4.2.1), and the
   new jar opens a library the old one made. Packaged Windows app starts and quits cleanly.
-- **Class data archive (same branch):** it only loaded on the build machine, because it recorded
+- **Class data archive (unreleased):** it only loaded on the build machine, because it recorded
   absolute paths. The backend is now started with relative ones; checked on Windows with the
   runtime moved and `-Xshare:on`.
-- **AI tagger on the upgrade branch:** tags an image on Windows (checked by hand).
-- **macOS data folder (same branch):** it was inside the app bundle, so replacing the app
+- **AI tagger after the upgrades:** tags an image on Windows (checked by hand).
+- **macOS data folder (unreleased):** it was inside the app bundle, so replacing the app
   deleted the library. It is now beside the bundle, or in Application Support if that cannot be
   written (`electron/data-dir.js`). Tested with temporary folders, **not on a Mac**. A release
   note must tell macOS users to copy `Contents/MacOS/data` out before updating.
@@ -127,15 +127,14 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Merge the upgrade branches** into `development`, Electron first.
-2. **Dry run of the release workflow** before anything is merged into `release`; then check the
+1. **Dry run of the release workflow** before anything is merged into `release`; then check the
    tagger in the Linux and macOS packages. A release note must say that Windows users move
-   `data/` beside the new exe, and that going back to 1.2.2 loses the settings.
-3. **Make the CI checks required** in branch protection for `main` and `release`; today
+   `data/` beside the new exe, that macOS users copy `Contents/MacOS/data` out, and that going back to 1.2.2 loses the settings.
+2. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
-4. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
+3. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
    `Dialog`, `Card`, `Button` need DS work (`LDialog` has no focus trap or scroll lock) first.
-5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+4. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
