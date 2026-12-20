@@ -57,9 +57,9 @@ pinJarTimestamps(appJar);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'latent-training-'));
 try {
     // Classes that cannot be archived are listed as warnings, which only clutter the build log.
-    run(path.join(runtimeDir, 'bin', 'java'), [`-XX:ArchiveClassesAtExit=${path.join(appDir, 'app.jsa')}`,
+    run(path.join(runtimeDir, 'bin', 'java'), ['-XX:ArchiveClassesAtExit=app.jsa',
         '-Xlog:cds=error,cds+dynamic=error', '-Dspring.context.exit=onRefresh',
-        ...jvmArgs(appJar), `--app.data.dir=${dataDir}`], {cwd: appDir});
+        ...jvmArgs(appJar, appDir), `--app.data.dir=${dataDir}`], {cwd: appDir});
 } finally {
     fs.rmSync(dataDir, {recursive: true, force: true});
 }

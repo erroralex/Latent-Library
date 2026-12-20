@@ -91,14 +91,16 @@ function extractedApp(t) {
 
 test('the backend starts with a 2 GB heap, without an archive if there is none', (t) => {
     const {jar} = extractedApp(t);
-    assert.deepStrictEqual(jvmArgs(jar), ['-Xmx2g', '-jar', jar]);
+    assert.deepStrictEqual(jvmArgs(jar, path.dirname(jar)), ['-Xmx2g', '-jar', 'backend.jar']);
 });
 
-test('the class data archive beside the jar is used', (t) => {
+// Java records these names in the archive. Absolute ones would tie it to the build machine.
+test('the class data archive beside the jar is used, with paths from the working folder', (t) => {
     const {jar} = extractedApp(t);
     const archive = path.join(path.dirname(jar), 'app.jsa');
     fs.writeFileSync(archive, '');
-    assert.deepStrictEqual(jvmArgs(jar), ['-Xmx2g', `-XX:SharedArchiveFile=${archive}`, '-jar', jar]);
+    assert.deepStrictEqual(jvmArgs(jar, path.dirname(jar)),
+        ['-Xmx2g', '-XX:SharedArchiveFile=app.jsa', '-jar', 'backend.jar']);
 });
 
 test('jar timestamps changed by unzipping are put back', (t) => {

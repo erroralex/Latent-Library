@@ -193,7 +193,7 @@ function startBackend() {
         if (app.isPackaged) pinJarTimestamps(jarPath);
 
         backendProcess = spawn(javaExe, [
-            ...jvmArgs(jarPath),
+            ...jvmArgs(jarPath, workingDir),
             `--app.data.dir=${appDataDir}`
         ], {
             cwd: workingDir,

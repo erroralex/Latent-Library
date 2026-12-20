@@ -20,11 +20,16 @@ const ARCHIVE_NAME = 'app.jsa';
  */
 const JAR_TIMESTAMP = new Date('2000-01-01T00:00:00Z');
 
-/** The arguments that start the backend jar. Without an archive it starts as usual. */
-function jvmArgs(jarPath) {
+/**
+ * The arguments that start the backend jar from workingDir. Without an archive it starts as
+ * usual. The paths are relative because the archive records the jar path it was made with,
+ * and Java rejects it on any computer where that path is missing.
+ */
+function jvmArgs(jarPath, workingDir) {
     const archive = path.join(path.dirname(jarPath), ARCHIVE_NAME);
-    const sharing = fs.existsSync(archive) ? [`-XX:SharedArchiveFile=${archive}`] : [];
-    return [MAX_HEAP, ...sharing, '-jar', jarPath];
+    const relative = (file) => path.relative(workingDir, file);
+    const sharing = fs.existsSync(archive) ? [`-XX:SharedArchiveFile=${relative(archive)}`] : [];
+    return [MAX_HEAP, ...sharing, '-jar', relative(jarPath)];
 }
 
 /**

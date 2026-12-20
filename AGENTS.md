@@ -60,7 +60,9 @@
   the packaged app will not start (`scripts/` only builds the package).
 - **Class data archive:** `electron/scripts/build-runtime.js` makes `runtime/app/app.jsa`.
   Java silently skips it if a jar's modification time differs, so the script and `main.js`
-  both set jars to `JAR_TIMESTAMP` (unzipping shifts times).
+  both set jars to `JAR_TIMESTAMP` (unzipping shifts times). The archive also records the jar
+  path, so `jvmArgs` passes paths relative to the working folder: absolute ones make it load
+  only on the build machine, silently. Check with the build folder renamed and `-Xshare:on`.
 - **No Windows installer:** `data/` sits beside the exe, and an NSIS update empties the
   install folder. Windows ships as a zip.
 - **`DATABASE_TOO_NEW`** in the backend output (`DatabaseConfig`) is what `electron/main.js`

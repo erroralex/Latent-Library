@@ -103,6 +103,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
   JSON is Jackson 3, parsers and `settings.json` stay on Jackson 2 (see `AGENTS.md`). Old and new
   jars gave the same API responses, except that error bodies omit `"type":"about:blank"`, and the
   new jar opens a library the old one made. Packaged Windows app starts and quits cleanly.
+- **Class data archive (same branch):** it only loaded on the build machine, because it recorded
+  absolute paths. The backend is now started with relative ones; checked on Windows with the
+  runtime moved and `-Xshare:on`.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
@@ -118,26 +121,20 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Fix the class data archive** (see Open problems), before any release.
-2. **Merge the upgrade branches** into `development`, Electron first.
-3. **Dry run of the release workflow** before anything is merged into `release`; then check the
+1. **Merge the upgrade branches** into `development`, Electron first.
+2. **Dry run of the release workflow** before anything is merged into `release`; then check the
    tagger in the Linux and macOS packages. A release note must say that Windows users move
    `data/` beside the new exe, and that going back to 1.2.2 loses the settings.
-4. **Make the CI checks required** in branch protection for `main` and `release`; today
+3. **Make the CI checks required** in branch protection for `main` and `release`; today
    they run but do not block a merge.
-5. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
+4. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
    `Dialog`, `Card`, `Button` need DS work (`LDialog` has no focus trap or scroll lock) first.
-6. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
+5. **Add `sonar-project.properties`** so the SonarQube MCP tools have a default project key.
 
 ---
 
 ## 4. Open problems
 
-- **The class data archive only loads on the build machine:** it records the build folder's
-  absolute paths, so elsewhere Java silently starts without it and the faster start from
-  Phase 6 is lost (also on Boot 3.3, measured). Fix, tried by hand: build it from
-  `runtime/app` with `-jar backend.jar`, and pass the relative name in `jvmArgs`. Verify with
-  `runtime/` renamed and `-Xshare:on`.
 - **Old ComfyUI negative prompts stay hidden until re-extracted:** workflow-only ComfyUI
   images indexed before the fix keep their negative prompt under `Negative Prompt` in
   `image_metadata`. Clearing the metadata cache re-extracts them under `Negative`.
