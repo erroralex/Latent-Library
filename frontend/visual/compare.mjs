@@ -21,8 +21,10 @@ const WORKERS = 4
 /** The selectors of the override file without their states, to report which rules no screen uses. */
 async function overrideSelectors() {
     const css = (await readFile(OVERRIDES, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
-    return [...css.matchAll(/([^{}]+)\{/g)].flatMap(match => match[1].split(',')).map(s => s.trim())
-        .map(s => s.replace(/::?(before|after|hover|focus|active|enabled)\b/g, '') || '*')
+    // Each rule's selector list, split at the commas that are not inside :has() or :not().
+    return [...css.matchAll(/(?<![^{}])([^{}]+)\{/g)].flatMap(match => match[1].match(/(?:[^,()]|\([^()]*\))+/g))
+        .map(s => s.trim())
+        .map(s => s.replace(/::?(before|after|hover|focus-visible|focus|active|enabled)(?![\w-])/g, '').replace(/:(not|has)\(\s*\)/g, '') || '*')
 }
 
 async function runCapture(directory) {
@@ -78,7 +80,8 @@ function differences(before, after) {
             // Each index points into its own snapshot's table: only the styles can be compared.
             const [x, y] = [before.styles[a], after.styles[b]]
             const changed = Object.keys({...x, ...y}).filter(p => x[p] !== y[p])
-            if (changed.length) lines.push(`${key}\n      ${changed.map(p => `${p}: ${x[p]} -> ${y[p]}`).join('\n      ')}`)
+            const describe = p => `${p}: ${x[p]} -> ${y[p]}`
+            if (changed.length) lines.push(`${key}\n      ${changed.map(describe).join('\n      ')}`)
         }
     }
     return lines
