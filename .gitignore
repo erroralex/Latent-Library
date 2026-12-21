@@ -1,6 +1,9 @@
 .idea/
 .vscode/
 *.iml
+.classpath
+.project
+.settings/
 *.db
 *.db-shm
 *.db-wal

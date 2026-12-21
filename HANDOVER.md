@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-20. Version 1.3.0 released. Tests pass locally: backend 254, frontend 99, Electron 17._
+_Last updated: 2026-12-21. Version 1.3.0 released. Tests pass locally: backend 254, frontend 99, Electron 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -94,6 +94,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
   Checked on Windows: zip unpacked, archive used, tagger run, app closed. **Not checked:**
   Linux and macOS packages, and the release workflow. JVM C1 was not adopted (start 0.4 s
   faster, indexing 30% slower).
+- **App start, measured 2026-12-21** (unzipped, 5,000 images, median of 5): first paint 1.55 s,
+  first thumbnail 3.1 s. The 1.3.0 portable exe took 13.3 s to its thumbnail (3.6 s unpacked).
 - **Electron 45 (unreleased):** also electron-builder 26 and Node 24
   in CI. The preload now gives dropped files their path (`File.path` is gone), and the folder
   dialog remembers its folder for the session. Checked on the packaged Windows app: start,
@@ -158,9 +160,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
   under the indexer threads). Seen while measuring; harmless as far as the log shows.
 - **Linux and macOS jar times are unverified:** those packages are read-only, so `main.js`
   cannot restore them. The archive is used only if the packaging keeps the times.
-- **The splash can stay open:** seen when the app was started from a script, with and
-  without the Phase 1 changes; closing the window then does not quit. Not checked in a
-  normal launch.
+- **The splash can stay open** over a blank window in launches started by an agent; closing
+  the window then does not quit. Launches by hand or from the owner's terminal are normal.
+  Cause not found.
 - **A new file can inherit a deleted one's rating, tags and notes** when it takes the same
   path, because the row is kept. Metadata and hash are read again.
 - **A file deleted outside the watched folder while the app runs** stays in folder listings
