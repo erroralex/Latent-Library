@@ -50,6 +50,7 @@ public class MetadataService {
     private static final String KEY_PROMPT = "Prompt";
     private static final String KEY_SOFTWARE = "Software";
     private static final String UNKNOWN = "Unknown";
+    private static final String PNG_PARAMETERS = "parameters: ";
     private static final String STEPS_PREFIX = "Steps:";
     private static final String JSON_FIELD_PROMPT = "prompt";
     private static final String SOFTWARE_COMFYUI = "ComfyUI";
@@ -229,8 +230,10 @@ public class MetadataService {
         return candidates;
     }
 
-    private String toChunk(String tagName, String desc) {
-        if (desc == null) return null;
+    private String toChunk(String tagName, String text) {
+        if (text == null) return null;
+        // A PNG text chunk is described as "keyword: value"; A1111's keyword is not the prompt.
+        String desc = text.startsWith(PNG_PARAMETERS) ? text.substring(PNG_PARAMETERS.length()) : text;
         if (tagName.contains("parameters") || tagName.contains("user comment") || desc.contains(STEPS_PREFIX)) {
             return desc;
         }

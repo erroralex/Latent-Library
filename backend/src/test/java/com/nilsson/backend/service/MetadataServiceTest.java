@@ -4,6 +4,14 @@ import com.nilsson.backend.strategy.ComfyUIStrategy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.ImageWriter;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.metadata.IIOMetadataNode;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -170,5 +178,37 @@ class MetadataServiceTest {
         file.write(exif.array());
         file.write(new byte[]{(byte) 0xFF, (byte) 0xD9});
         return file.toByteArray();
+    }
+
+    @Test
+    void readsPngParametersWithoutTheChunkName(@TempDir Path folder) throws IOException {
+        Path png = folder.resolve("a1111.png");
+        writePngWithText(png, "parameters", "a red apple\nNegative prompt: blur\nSteps: 20, Sampler: Euler a");
+
+        Map<String, String> data = service.getExtractedData(png.toFile());
+
+        assertEquals("a red apple", data.get("Prompt"));
+        assertTrue(data.get("Raw").startsWith("a red apple"), data.get("Raw"));
+    }
+
+    private static void writePngWithText(Path file, String keyword, String text) throws IOException {
+        BufferedImage image = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+        ImageWriter writer = ImageIO.getImageWritersByFormatName("png").next();
+        IIOMetadata metadata = writer.getDefaultImageMetadata(new ImageTypeSpecifier(image), null);
+        IIOMetadataNode entry = new IIOMetadataNode("tEXtEntry");
+        entry.setAttribute("keyword", keyword);
+        entry.setAttribute("value", text);
+        IIOMetadataNode chunk = new IIOMetadataNode("tEXt");
+        chunk.appendChild(entry);
+        IIOMetadataNode root = new IIOMetadataNode(metadata.getNativeMetadataFormatName());
+        root.appendChild(chunk);
+        metadata.mergeTree(metadata.getNativeMetadataFormatName(), root);
+
+        try (ImageOutputStream out = ImageIO.createImageOutputStream(file.toFile())) {
+            writer.setOutput(out);
+            writer.write(new IIOImage(image, null, metadata));
+        } finally {
+            writer.dispose();
+        }
     }
 }
