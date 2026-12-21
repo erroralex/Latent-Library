@@ -145,9 +145,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
 1. **Release 1.4.0:** versions are bumped; the release notes are in `docs/release-notes/`
    (local). PR `development` into `main`, then `main` into `release`, and paste the notes with
    `gh release edit` as soon as the workflow publishes.
-2. **Port to the Rust repo:** Re-index All erasing the library, Wipe Database not asking and the
-   PNG `parameters: ` prefix are all there too (read from code, 2026-12-21).
-3. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
+2. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
    `Dialog`, `Card`, `Button` need DS work (`LDialog` has no focus trap or scroll lock) first.
 
 ---
