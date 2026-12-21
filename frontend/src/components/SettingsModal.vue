@@ -14,7 +14,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:visible', 'update:isRecursive', 'update:autoShowLatest', 'clearDb', 'reindex', 'clearModels', 'clearTags', 'clearUnorganized', 'clearThumbnails', 'openDataFolder']);
 
-const appVersion = ref('1.3.0');
+const appVersion = ref('1.4.0');
 
 const openKofi = () => {
   const url = 'https://ko-fi.com/error_alex';
@@ -23,6 +23,12 @@ const openKofi = () => {
   } else {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
+};
+
+const wipeDatabase = () => {
+  const question = 'Wipe the database? All ratings, tags, notes, collections and pinned folders '
+      + 'are removed. Your image files are not touched.';
+  if (window.confirm(question)) emit('clearDb');
 };
 
 const close = () => {
@@ -110,7 +116,7 @@ const close = () => {
             <button type="button" class="action-btn-ds danger" @click="emit('clearTags')">
               <Tag :size="14" /> Clear AI Tags
             </button>
-            <button type="button" class="action-btn-ds danger" @click="emit('clearDb')">
+            <button type="button" class="action-btn-ds danger" @click="wipeDatabase">
               <Trash2 :size="14" /> Wipe Database
             </button>
           </div>

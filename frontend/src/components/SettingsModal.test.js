@@ -26,12 +26,23 @@ describe('SettingsModal', () => {
     it.each([
         ['Open Data Folder', 'openDataFolder'],
         ['Re-index All', 'reindex'],
-        ['Clear AI Tags', 'clearTags'],
-        ['Wipe Database', 'clearDb']
+        ['Clear AI Tags', 'clearTags']
     ])('%s emits %s', async (label, event) => {
         const wrapper = open();
         await body().findAll('button').find(b => b.text() === label).trigger('click');
         expect(wrapper.emitted(event)).toHaveLength(1);
+    });
+
+    it.each([
+        [true, 1],
+        [false, 0]
+    ])('asks before wiping the database (answer %s)', async (answer, emitted) => {
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(answer);
+        const wrapper = open();
+        await body().findAll('button').find(b => b.text() === 'Wipe Database').trigger('click');
+        expect(ask).toHaveBeenCalledOnce();
+        expect(wrapper.emitted('clearDb') ?? []).toHaveLength(emitted);
+        ask.mockRestore();
     });
 
     it('opens the support page without handing it a window reference', async () => {
