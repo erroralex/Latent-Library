@@ -1,6 +1,6 @@
 # Building Latent Library from Source
 
-This document describes how to build a fully self-contained Latent Library executable from source. The output mirrors the official releases — a single binary with a bundled Java runtime that requires no system-wide Java installation.
+This document describes how to build a fully self-contained Latent Library from source. The output mirrors the official releases: a package with a bundled Java runtime that requires no system-wide Java installation.
 
 Official releases are not built by hand: merging into the `release` branch builds and publishes them through GitHub Actions. See [Packaging.md](Packaging.md).
 
@@ -14,8 +14,8 @@ Before you begin, ensure the following are installed and available on your `PATH
 |---|---|---|
 | **JDK** | 21 (Temurin recommended) | Must include `jlink` — full JDK, not just a JRE |
 | **Maven** | 3.9+ | For building the Spring Boot backend |
-| **Node.js** | 20.x | For building the Vue frontend and Electron shell |
-| **npm** | Bundled with Node 20 | Used for all frontend/Electron dependency management |
+| **Node.js** | 22.12 or later (CI uses 24) | For building the Vue frontend and Electron shell |
+| **npm** | Bundled with Node.js | Used for all frontend/Electron dependency management |
 
 > **Temurin JDK 21** is recommended as it is what the official CI pipeline uses.
 > Download it from [adoptium.net](https://adoptium.net).
@@ -26,9 +26,9 @@ Before you begin, ensure the following are installed and available on your `PATH
 
 ```
 Latent-Library/
-├── backend/        # Spring Boot 3.3 / Java 21 (Maven)
+├── backend/        # Spring Boot 4.2 / Java 21 (Maven)
 ├── frontend/       # Vue 3 + Vite
-└── electron/       # Electron 31 shell and packaging config
+└── electron/       # Electron 45 shell and packaging config
 ```
 
 ---
@@ -67,66 +67,40 @@ npm ci
 
 ---
 
-## Step 4 — Prepare the Runtime Directory
-
-Electron needs the backend JAR and a bundled JRE placed in a specific structure before packaging:
+## Step 4 — Build the Runtime Directory
 
 ```bash
-mkdir -p electron/runtime/app
-mkdir -p electron/runtime/bin
-cp backend/target/backend.jar electron/runtime/app/
+cd electron
+npm run runtime
 ```
+
+`scripts/build-runtime.js` replaces `electron/runtime/`, which `electron-builder` ships. It needs the
+jar from step 1 and takes the JDK from `JAVA_HOME` (or `PATH`):
+
+1. A custom Java runtime made with `jlink`, with these modules:
+   - `java.se`: the full standard Java SE API, which prevents `ClassNotFoundException` from transitive dependencies
+   - `jdk.unsupported`: required by some Spring Boot internals (`sun.misc.Unsafe`)
+   - `jdk.crypto.ec`: elliptic curve cryptography for TLS connections
+2. The backend jar, extracted into `runtime/app/` with its libraries in `lib/`.
+3. ONNX Runtime without debug symbols and without other platforms' native libraries.
+4. A class data archive (`app.jsa`) from one start of the backend, which shortens later starts.
+
+The result only works on the platform it was built on.
 
 ---
 
-## Step 5 — Bundle a Custom JRE with jlink
-
-Rather than shipping a full JDK, `jlink` produces a minimal custom runtime (~60MB) containing only the modules the application needs. Run this from the **project root**:
-
-```bash
-$JAVA_HOME/bin/jlink \
-  --add-modules java.se,jdk.unsupported,jdk.crypto.ec \
-  --output electron/runtime/jre \
-  --strip-debug \
-  --no-man-pages \
-  --no-header-files \
-  --compress=2
-
-cp -r electron/runtime/jre/* electron/runtime/
-```
-
-**On Windows** (Git Bash or PowerShell):
-```bash
-"$JAVA_HOME/bin/jlink" \
-  --add-modules java.se,jdk.unsupported,jdk.crypto.ec \
-  --output electron/runtime/jre \
-  --strip-debug \
-  --no-man-pages \
-  --no-header-files \
-  --compress=2
-
-cp -r electron/runtime/jre/* electron/runtime/
-```
-
-> The three included module groups serve specific purposes:
-> - `java.se` — the full standard Java SE API surface, prevents `ClassNotFoundException` from transitive dependencies
-> - `jdk.unsupported` — required by several Spring Boot and Netty internals (`sun.misc.Unsafe`)
-> - `jdk.crypto.ec` — elliptic curve cryptography support for TLS connections
-
----
-
-## Step 6 — Package the Electron App
+## Step 5 — Package the Electron App
 
 ```bash
 cd electron
 npm run dist
 ```
 
-`electron-builder` will produce a platform-native binary in `electron/dist/`:
+`electron-builder` produces a package for your platform in `electron/dist/`:
 
 | Platform | Output |
 |---|---|
-| Windows | `Latent Library X.X.X.exe` (portable, no installer) |
+| Windows | `Latent Library-X.X.X-win.zip` (unpack and run, no installer) |
 | Linux | `Latent Library-X.X.X.AppImage` |
 | macOS | `Latent Library-X.X.X.dmg` |
 
@@ -157,18 +131,10 @@ cd frontend && npm ci && npm run build && cd ..
 cd electron && npm ci && cd ..
 
 # 4. Runtime directory
-mkdir -p electron/runtime/app electron/runtime/bin
-cp backend/target/backend.jar electron/runtime/app/
+cd electron && npm run runtime
 
-# 5. Bundled JRE
-$JAVA_HOME/bin/jlink \
-  --add-modules java.se,jdk.unsupported,jdk.crypto.ec \
-  --output electron/runtime/jre \
-  --strip-debug --no-man-pages --no-header-files --compress=2
-cp -r electron/runtime/jre/* electron/runtime/
-
-# 6. Package
-cd electron && npm run dist
+# 5. Package
+npm run dist
 ```
 
 ---

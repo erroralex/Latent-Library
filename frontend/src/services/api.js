@@ -33,8 +33,8 @@ api.interceptors.request.use((config) => {
         config.headers['Authorization'] = `Bearer ${handshakeToken}`;
     }
     if (config.params) {
-        if (config.params.page !== undefined) config.params.page = parseInt(config.params.page);
-        if (config.params.size !== undefined) config.params.size = parseInt(config.params.size);
+        if (config.params.page !== undefined) config.params.page = Number.parseInt(config.params.page);
+        if (config.params.size !== undefined) config.params.size = Number.parseInt(config.params.size);
     }
     return config;
 });
@@ -51,7 +51,7 @@ api.interceptors.response.use(
             } else if (status === 404) {
                 // Ignore global 404 toasts - callers (e.g. metadata/thumbnails) handle 404 gracefully
                 console.warn(`Resource not found (404): ${error.config?.url}`);
-            } else if (data && data.message) {
+            } else if (data?.message) {
                 if (status >= 500) toast.error(`System Error: ${data.message}`);
                 else toast.error(data.message);
             } else {

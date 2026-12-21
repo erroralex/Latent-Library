@@ -19,7 +19,7 @@
  * - Batch Processing: Supports multi-selection for bulk operations like adding to collections
  * or moving files to the trash.
  */
-import {onMounted, onUnmounted, ref, watch} from 'vue';
+import {onMounted, onUnmounted, ref, watch, computed} from 'vue';
 import {useBrowserStore} from '@/stores/browser';
 import {useRoute, useRouter} from 'vue-router';
 import api from '@/services/api';
@@ -167,9 +167,7 @@ const onContextMenu = async (payload) => {
       label: 'Rename',
       icon: Pencil,
       command: () => openRenameDialog(file.path)
-    });
-
-    items.push({
+    }, {
       label: 'Open in Explorer',
       icon: ExternalLink,
       command: () => openInExplorer(file.path)
@@ -199,7 +197,8 @@ const addToCollection = async (collectionName, paths) => {
       life: 2000
     });
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to add to the collection:', e);
   }
 };
 
@@ -227,7 +226,8 @@ const removeFromCollection = async (collectionName, paths) => {
     });
     store.loadCollection(collectionName);
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to remove from the collection:', e);
   }
 };
 
@@ -235,7 +235,8 @@ const openInExplorer = async (path) => {
   try {
     await api.post('/system/show-in-explorer', null, {params: {path}});
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to open the file location:', e);
   }
 };
 
@@ -266,7 +267,8 @@ const deleteImage = async (paths) => {
     toast.add({severity: 'success', summary: 'Deleted', detail: `Moved ${deletedCount} files to trash`, life: 2000});
 
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to delete:', e);
   }
 };
 
@@ -298,12 +300,18 @@ const performRename = async () => {
     }
 
   } catch (e) {
-    // Error handled by api interceptor
+    // The api interceptor tells the user.
+    console.error('Failed to rename:', e);
   }
 };
 
+// On a page load the view mounts before the router has read the address.
+let addressRead = false;
+
 onMounted(async () => {
   window.addEventListener('keydown', handleKeydown);
+  await router.isReady();
+  addressRead = true;
 
   if (route.query.collection) {
     if (store.availableModels.length === 0) {
@@ -323,7 +331,7 @@ onUnmounted(() => {
 });
 
 watch(() => route.query.collection, async (newCollection) => {
-  if (newCollection) {
+  if (addressRead && newCollection) {
     await store.loadCollection(newCollection);
   }
 });
@@ -347,6 +355,16 @@ watch(() => store.imageFocusRequested, (requested) => {
   }
 });
 
+// Over a single image the side panels float, so opening one does not move the image. The grid
+// makes room for them instead, or they would hide its outer columns.
+const floatingPanels = computed(() => store.viewMode !== 'gallery');
+
+// How much of each edge a floating panel covers, for the viewer's arrows. 380px is the panels' width.
+const coveredEdges = computed(() => ({
+  '--covered-left': floatingPanels.value && store.isTaggerOpen ? '380px' : '0px',
+  '--covered-right': floatingPanels.value && store.isSidebarOpen ? '380px' : '0px'
+}));
+
 </script>
 
 <template>
@@ -357,20 +375,23 @@ watch(() => store.imageFocusRequested, (requested) => {
 
       <Transition name="sidebar-slide-left">
         <div v-if="store.isTaggerOpen"
-             class="h-full shadow-8 z-5 relative flex-shrink-0">
+             class="h-full shadow-8 z-5 flex-shrink-0"
+             :class="floatingPanels ? 'absolute top-0 left-0' : 'relative'">
           <TaggerSidebar/>
         </div>
       </Transition>
 
       <div class="h-full transition-all duration-300 flex-grow-1"
-           ref="containerRef" tabindex="0" style="outline: none;">
+           ref="containerRef" tabindex="0" style="outline: none;"
+           :style="coveredEdges">
         <VirtualGallery v-if="store.viewMode === 'gallery'" ref="virtualGalleryRef" @contextmenu="onContextMenu"/>
         <SingleImageViewer v-else @contextmenu="onContextMenu"/>
       </div>
 
       <Transition name="sidebar-slide">
         <div v-if="store.isSidebarOpen"
-             class="h-full shadow-8 z-5 relative flex-shrink-0">
+             class="h-full shadow-8 z-5 flex-shrink-0"
+             :class="floatingPanels ? 'absolute top-0 right-0' : 'relative'">
           <MetadataSidebar/>
         </div>
       </Transition>
@@ -430,7 +451,7 @@ watch(() => store.imageFocusRequested, (requested) => {
 
 .glass-input {
   background: var(--color-surface-2, #23252F) !important;
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
   color: var(--color-text-primary, #F2F3F7) !important;
 }
 

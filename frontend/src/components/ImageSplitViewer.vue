@@ -206,7 +206,7 @@ defineExpose({resetZoom});
             height: (canvasHeight * zoom) + 'px'
          }">
 
-      <img :src="imageB" class="absolute select-none pointer-events-none"
+      <img :src="imageB" alt="Side B" class="absolute select-none pointer-events-none"
            :style="{
               left: (offsetB.x * zoom) + 'px',
               top: (offsetB.y * zoom) + 'px',
@@ -219,7 +219,7 @@ defineExpose({resetZoom});
               width: (splitX * zoom) + 'px',
               height: (canvasHeight * zoom) + 'px'
            }">
-        <img :src="imageA" class="absolute select-none pointer-events-none"
+        <img :src="imageA" alt="Side A" class="absolute select-none pointer-events-none"
              :style="{
                 left: (offsetA.x * zoom) + 'px',
                 top: (offsetA.y * zoom) + 'px',
@@ -232,7 +232,7 @@ defineExpose({resetZoom});
            :style="{
               left: (splitX * zoom) + 'px',
               width: '2px',
-              backgroundColor: 'var(--color-accent-primary)',
+              backgroundColor: 'var(--color-accent-primary, #4FD8D0)',
               boxShadow: '0 0 4px rgba(0,0,0,0.5)'
            }">
         <div
@@ -263,7 +263,7 @@ defineExpose({resetZoom});
 
 .slider-handle {
   background: var(--color-surface-1, #14151B);
-  border: 2px solid var(--color-accent-primary, #67E0D8);
+  border: var(--border-width-strong, 2px) solid var(--color-accent-primary, #67E0D8);
   box-shadow: var(--glow-primary, 0 0 0 3px rgba(79, 216, 208, 0.16));
   z-index: 10;
 }
@@ -272,12 +272,12 @@ defineExpose({resetZoom});
   background: var(--color-surface-overlay, rgba(10, 10, 13, 0.72));
   backdrop-filter: var(--blur-glass, blur(20px));
   -webkit-backdrop-filter: var(--blur-glass, blur(20px));
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   color: var(--color-text-primary, #F2F3F7);
-  padding: 4px 10px;
+  padding: var(--space-1, 4px) var(--space-2-5, 10px);
   border-radius: var(--radius-sm, 6px);
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 12px;
+  font-size: var(--text-label, 12px);
   font-weight: 700;
 }
 

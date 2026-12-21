@@ -6,10 +6,11 @@
 
 - **Name:** Latent Library
 - **Purpose:** High-performance local-first desktop asset manager for AI image generation ecosystem with SQLite FTS5 search, Smart Collections, and live hot-folder monitoring.
-- **Stack:** Java 21 / Spring Boot 3.3 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 31 (Desktop Shell)
-- **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run dist`
+- **Stack:** Java 21 / Spring Boot 4.2 (Backend), Vue 3 + PrimeVue (Frontend), SQLite + Flyway, Electron 45 (Desktop Shell)
+- **Build:** Backend: `cd backend && ./mvnw clean package -DskipTests` | Frontend: `cd frontend && npm run build` | Electron: `cd electron && npm run runtime && npm run dist`
 - **Test:** Backend: `cd backend && ./mvnw test` | Frontend: `cd frontend && npm test`
-  (CI runs both, see `.github/workflows/ci.yml`)
+  | Electron: `cd electron && npm test`
+  (CI runs all three, see `.github/workflows/ci.yml`)
 - **Run locally:** Backend: `cd backend && ./mvnw spring-boot:run` | Frontend: `cd frontend && npm run dev` | Electron: `cd electron && npm start`
 - **Status:** `HANDOVER.md` (current state, next steps, decisions in force).
 
@@ -18,17 +19,37 @@
 - **`ImageController.requireReadableFile()`**: guard for any endpoint that streams a file.
 - **`ImageSort`** (`model/ImageSort.java`): the only source of `ORDER BY` for image
   listings; each value matches an index from the `V3` or `V4` migration.
+- **`PathService.isExcluded()`**: the only check for excluded folders (whole names, not prefixes).
+- **`DataRepairService`**: startup repair of rows an earlier version wrote wrongly (rows only,
+  never the schema). Keep each repair a no-op on a sound database.
 - **`PagedResponse<T>`** (`model/PagedResponse.java`): return type for every paginated endpoint.
 - **`resolveAppDataDir()`** (`electron/main.js`): the only way to find the app/data directory.
+  On macOS it uses `macDataRoot()` (`electron/data-dir.js`), never a folder inside the bundle.
+- **`isWebLink()` / `isAppUrl()`** (`electron/links.js`): check any URL before it is opened
+  externally or loaded in the window.
 - **`APP_DATA_DIR`** (`logback-spring.xml`): base for any log path inside the data directory.
 - **`frontend/src/components/ds/*`** (`LButton`, `LInput`, `LSwitch`, `LDialog`, ...): Latent
   Design System primitives; prefer them over raw PrimeVue.
 - **`UserDataManager.recordFileStats(file)`**: stores a file's modified time and size.
   Call it wherever a file is registered or seen changed, or date and size sorts go stale.
+- **`ImageDecoder.decode()`** (`service/ImageDecoder.java`): decode whole images for hashing,
+  thumbnails or tagging through it, so they share one memory budget (half the heap). Never call
+  it from inside its own callback.
+- **`galleryWindow()` / `menuPosition()`** (`frontend/src/composables/`): which gallery rows to
+  render, and where a context menu goes so that it stays on screen.
+- **`mountWithApp()`** (`frontend/src/test/mount.js`): mounts a component with Pinia and PrimeVue
+  in tests; the test file needs `// @vitest-environment happy-dom`.
+- **`frontend/visual/compare.mjs`** (`npm run visual`): shows what a CSS change did to the app
+  (computed styles of the screens in `visual/scenes.mjs`, fake backend, headless Edge). It reads
+  the built bundle, so run `npm run build` first. Component tests cannot see CSS.
 - **`store.refreshNav()`** (`stores/browser.js`): refreshes the sidebar folder/collection tree.
 
 ## Key architecture facts
 
+- **Two Jacksons:** the web layer and `CollectionRepository` use Jackson 3 (`tools.jackson`,
+  inject `JsonMapper`, with `spring.jackson.use-jackson2-defaults=true`). The metadata parsers
+  and `JsonSettingsService` stay on Jackson 2 (`com.fasterxml`): in 3, reading a node as the
+  wrong type throws, which would silently lose metadata. Never pass one's types to the other.
 - **Stale JAR:** `backend/target/backend.jar` bundles the frontend as of the last
   `mvn package`. After `npm run build`, run `cd backend && ./mvnw clean package -DskipTests`
   or Electron serves the old UI. `backend/src/main/resources/static/` is the built frontend
@@ -36,11 +57,31 @@
 - **Backend port and auth:** random port per launch plus a handshake token (`data/port.txt`,
   `port:token`). To debug in a plain browser, run with
   `--spring.profiles.active=test --server.port=8099` (skips the handshake interceptor).
+- **New files in `electron/`** must be added to `build.files` in `electron/package.json`, or
+  the packaged app will not start (`scripts/` only builds the package).
+- **Class data archive:** `electron/scripts/build-runtime.js` makes `runtime/app/app.jsa`.
+  Java silently skips it if a jar's modification time differs, so the script and `main.js`
+  both set jars to `JAR_TIMESTAMP` (unzipping shifts times). The archive also records the jar
+  path, so `jvmArgs` passes paths relative to the working folder: absolute ones make it load
+  only on the build machine, silently. Check with the build folder renamed and `-Xshare:on`.
+- **No Windows installer:** `data/` sits beside the exe, and an NSIS update empties the
+  install folder. Windows ships as a zip.
+- **`DATABASE_TOO_NEW`** in the backend output (`DatabaseConfig`) is what `electron/main.js`
+  looks for to explain a refused database. Change both together.
+- **`metadata_fts`** has no unique columns: write it with `rowid = image_id`, and delete its row
+  wherever an image row is deleted (no foreign key does it). `image_tags` has no unique
+  constraint either.
+- **Missing files keep their rows** (`images.is_missing`): every new listing, count or
+  duplicate query must leave them out. Only an explicit delete or rename in the app removes a
+  row. `IndexingService.reconcileLibrary()` marks and unmarks them at startup.
 - **Never trust `File.exists()`:** it is a stat, not proof the file opens. Never commit a
   response before you know the body can be produced.
-- **Indexing is fire-and-forget:** `IndexingService.indexFolder()` returns before data is
-  written, so `/library/scan` can return an empty page on a first visit. Any UI action that
-  reads right after triggering indexing needs a follow-up fetch.
+- **Indexing:** `IndexingService.indexFolder()` registers the files and sets the status before
+  it returns, then reads metadata in the background. A page listed right after `/library/scan`
+  has the files but not yet their models, so filter values need a reload when the scan ends.
+- **Mocked `synchronized` methods:** a Mockito `timeout()` verification of one holds the mock's
+  monitor, so the call it waits for blocks. Lock inside the method body instead
+  (`IndexingStatusTracker`).
 - **`InterruptedException`:** restore the interrupt flag and break; `ClosedWatchServiceException`
   is the stop signal. `startWatching`/`stopWatching` stay `synchronized` (two overlapping scans
   fire per navigation).
@@ -57,6 +98,16 @@
 - **CSS tokens:** `assets/css/latent/tokens/*` are vendored from the Latent Design System. Fix
   gaps upstream, then re-vendor; never patch the local copy. Always write
   `var(--token, current-value)`; an undefined custom property fails silently.
+- **Design system adherence** is checked by `frontend/lint/adherence.js` inside `npm test`
+  (raw colors, fonts, unknown tokens, missing fallbacks, and raw `px` on spacing, radius, font
+  size and borders). `lint/baseline.json` holds the existing violations per file; counts may only
+  go down. After fixing some, run `npm run lint:baseline`. Never regenerate it to let a new
+  violation through.
+- **Keyboard focus:** the ring is set in `primevue-overrides.css` for buttons, links, sliders and
+  dropdowns. Text fields and the tree draw their own. Never remove outlines on bare `*:focus`.
+- **Page load:** components mount before the router has read the address. Await
+  `router.isReady()` before using `route.query`. `store.initialize(collection)` (called by
+  `App.vue`) opens that collection instead of the last folder.
 - **Lucide icons** must keep `.lucide { flex: 0 0 auto; }` in `base.css`, or flex padding
   shrinks them.
 - **Pinia has no compile-time check** on action names (no TypeScript). After renaming an
@@ -96,6 +147,9 @@
   the patterns already there.
 - Check `.agents/skills/` for an applicable skill before starting specialized work
   (framework setup, UI design, reviews); use it if its description matches the task.
+- Newly found issues that affect only the Java or Electron app, not the Rust version, go in
+  `docs/issues/java-only-issues.md` (local, gitignored: never commit it). Say whether each was
+  measured, confirmed by a test, or only read from code.
 - Scratch documents (plans, code-review reports, SonarQube findings, design notes)
   go under `docs/<type>/` (e.g. `docs/plans/`, `docs/reviews/`, `docs/sonarqube/`);
   gitignored, never committed. Name each file `<type>-<date>-<slug>.md` with a
@@ -189,7 +243,8 @@
 > Skill: `.agents/skills/java-springboot/` covers these rules in depth; invoke it for
 > non-trivial Spring work.
 
-- Spring Boot **3.x**: imports are `jakarta.*`, never `javax.*`. Don't apply Boot 2
+- Spring Boot **4.x**: imports are `jakarta.*`, never `javax.*`. Tests use `@MockitoBean`,
+  not `@MockBean`. Don't apply Boot 2
   idioms (e.g. `WebSecurityConfigurerAdapter` is gone; use a `SecurityFilterChain` bean).
 - Package by feature (`com.app.order`, `com.app.user`), not by layer.
 - Constructor injection only, dependencies `private final`. No `@Autowired` on fields.

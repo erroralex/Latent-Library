@@ -12,7 +12,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.BufferedReader;
@@ -169,12 +168,7 @@ public class ImageTaggerService {
         initSession();
 
         try {
-            BufferedImage img = ImageIO.read(imageFile);
-            if (img == null) {
-                throw new ImageProcessingException("Could not decode image file: " + imageFile.getName());
-            }
-
-            float[] floatData = preprocessImage(img);
+            float[] floatData = ImageDecoder.decode(imageFile, decoded -> preprocessImage(decoded.image()));
             long[] shape = new long[]{1, MODEL_SIZE, MODEL_SIZE, 3};
 
             lock.lock();

@@ -3,7 +3,6 @@ package com.nilsson.backend.service;
 import com.nilsson.backend.exception.ResourceNotFoundException;
 import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.CreateCollectionRequest;
-import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.repository.CollectionRepository;
 import com.nilsson.backend.repository.SearchRepository;
 import org.springframework.stereotype.Service;
@@ -86,29 +85,29 @@ public class CollectionService {
 
     private void populateSmartCollection(CreateCollectionRequest request) {
         if (request.isSmart() && request.filters() != null) {
-            Map<String, List<String>> searchFilters = new HashMap<>();
             CreateCollectionRequest.CollectionFilters f = request.filters();
-
-            if (f.models() != null && !f.models().isEmpty()) {
-                searchFilters.put("Model", f.models());
-            }
-            if (f.samplers() != null && !f.samplers().isEmpty()) {
-                searchFilters.put("Sampler", f.samplers());
-            }
-            if (f.loras() != null && !f.loras().isEmpty()) {
-                searchFilters.put("Loras", f.loras());
-            }
-            if (f.rating() != null && !f.rating().isBlank()) {
-                searchFilters.put("Rating", List.of(f.rating()));
-            }
-
-            String query = null;
-            if (f.prompt() != null && !f.prompt().isEmpty()) {
-                query = String.join(" ", f.prompt());
-            }
-
-            collectionRepository.addSmartImages(request.name(), searchRepository.findIds(query, searchFilters));
+            collectionRepository.addSmartImages(request.name(),
+                    searchRepository.findIds(searchQuery(f), searchFilters(f)));
         }
+    }
+
+    /** The search filters that a smart collection's definition stands for. */
+    private static Map<String, List<String>> searchFilters(CreateCollectionRequest.CollectionFilters f) {
+        Map<String, List<String>> filters = new HashMap<>();
+        if (f == null) return filters;
+        putIfAny(filters, "Model", f.models());
+        putIfAny(filters, "Sampler", f.samplers());
+        putIfAny(filters, "Loras", f.loras());
+        if (f.rating() != null && !f.rating().isBlank()) filters.put("Rating", List.of(f.rating()));
+        return filters;
+    }
+
+    private static void putIfAny(Map<String, List<String>> filters, String name, List<String> values) {
+        if (values != null && !values.isEmpty()) filters.put(name, values);
+    }
+
+    private static String searchQuery(CreateCollectionRequest.CollectionFilters f) {
+        return f != null && f.prompt() != null && !f.prompt().isEmpty() ? String.join(" ", f.prompt()) : null;
     }
 
     public void deleteCollection(String name) {
@@ -188,28 +187,25 @@ public class CollectionService {
         Optional<CreateCollectionRequest> details = collectionRepository.get(collectionName);
         if (details.isPresent() && details.get().isSmart()) {
             CreateCollectionRequest.CollectionFilters f = details.get().filters();
-            Map<String, List<String>> searchFilters = new HashMap<>();
-            if (f != null) {
-                if (f.models() != null && !f.models().isEmpty()) searchFilters.put("Model", f.models());
-                if (f.samplers() != null && !f.samplers().isEmpty()) searchFilters.put("Sampler", f.samplers());
-                if (f.loras() != null && !f.loras().isEmpty()) searchFilters.put("Loras", f.loras());
-                if (f.rating() != null && !f.rating().isBlank()) searchFilters.put("Rating", List.of(f.rating()));
-            }
-            String query = (f != null && f.prompt() != null && !f.prompt().isEmpty()) ? String.join(" ", f.prompt()) : null;
-            return searchRepository.findPreviewPaths(query, searchFilters, collectionName, 4);
+            return searchRepository.findPreviewPaths(searchQuery(f), searchFilters(f), collectionName, 4);
         }
         return collectionRepository.getFilePaths(collectionName);
     }
 
     @Transactional
     public List<String> getFilePathsFromCollection(String collectionName) {
-        refreshSmartCollection(collectionName);
+        rebuildIfSmart(collectionName);
         return collectionRepository.getFilePaths(collectionName);
     }
 
     /** Rebuilds a smart collection from its filters. Manual collections are left as they are. */
     @Transactional
     public void refreshSmartCollection(String collectionName) {
+        rebuildIfSmart(collectionName);
+    }
+
+    /** Runs in the caller's transaction. */
+    private void rebuildIfSmart(String collectionName) {
         if (collectionName == null || collectionName.isBlank()) {
             throw new ValidationException("Collection name is required.");
         }

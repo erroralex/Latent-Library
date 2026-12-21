@@ -7,7 +7,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import api, { authenticatedUrl } from '@/services/api';
 import LButton from '@/components/ds/LButton.vue';
 import { useToast } from 'primevue/usetoast';
-import { FolderOpen, Zap, Folder, Trash2, RotateCcw, ArrowRight, ArrowLeft } from 'lucide-vue-next';
+import { FolderOpen } from 'lucide-vue-next';
 
 const toast = useToast();
 
@@ -222,7 +222,7 @@ onUnmounted(() => {
     <div class="sorter-bottom-bar p-3 border-round flex justify-content-center align-items-center gap-4 mt-3 flex-shrink-0">
       <div v-for="(target, i) in targets" :key="i" class="flex flex-column align-items-center gap-1">
         <span class="key-badge-ds">Key [{{ i + 1 }}]</span>
-        <button
+        <button type="button"
           class="target-btn-ds text-overflow-ellipsis"
           :class="{ 'target-btn-empty': !target.path }"
           :title="target.path || 'Click to set target folder'"
@@ -251,7 +251,7 @@ onUnmounted(() => {
 
 .sorter-header {
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .sorter-title-ds {
@@ -266,17 +266,17 @@ onUnmounted(() => {
 
 .sorter-display-card {
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .sorter-bottom-bar {
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .key-badge-ds {
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   color: var(--color-accent-primary, #67E0D8);
   font-weight: 700;
 }
@@ -285,20 +285,20 @@ onUnmounted(() => {
   height: 32px;
   width: 130px;
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-sm, 6px);
   color: var(--color-text-primary, #F2F3F7);
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 12px;
+  font-size: var(--text-label, 12px);
   font-weight: 500;
   cursor: pointer;
-  padding: 0 8px;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  padding: 0 var(--space-2, 8px);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .target-btn-ds:hover {
   background: var(--color-surface-3, #2E303E);
-  border-color: var(--color-border-hover, rgba(255, 255, 255, 0.18));
+  border-color: var(--color-border-strong, rgba(255, 255, 255, 0.18));
 }
 
 .target-btn-empty {

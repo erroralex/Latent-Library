@@ -61,18 +61,7 @@ public class ImageMetadataService {
         if (imageId != -1 && imageMetadataRepository.hasMetadata(imageId)) {
             Map<String, String> cached = imageMetadataRepository.getMetadata(imageId);
             if (cached != null && !cached.isEmpty()) {
-                String cachedModel = cached.get("Model");
-                if (cachedModel != null && !cachedModel.isEmpty() && !"-".equals(cachedModel)) {
-                    return cached;
-                }
-                Map<String, String> fresh = metadataService.getExtractedData(file);
-                String freshModel = fresh != null ? fresh.get("Model") : null;
-                if (freshModel != null && !freshModel.isEmpty() && !"-".equals(freshModel)) {
-                    long dHash = dHashService.calculateDHash(file);
-                    saveMetadataAndIndex(imageId, fresh, dHash);
-                    return fresh;
-                }
-                return cached;
+                return hasModel(cached) ? cached : readModelAgain(imageId, file, cached);
             }
         }
 
@@ -85,6 +74,22 @@ public class ImageMetadataService {
     }
 
 
+
+    /** The file read anew if that turns up a model, else what was stored. */
+    private Map<String, String> readModelAgain(int imageId, File file, Map<String, String> cached) {
+        Map<String, String> fresh = metadataService.getExtractedData(file);
+        if (fresh == null || !hasModel(fresh)) {
+            return cached;
+        }
+        long dHash = dHashService.calculateDHash(file);
+        saveMetadataAndIndex(imageId, fresh, dHash);
+        return fresh;
+    }
+
+    private static boolean hasModel(Map<String, String> metadata) {
+        String model = metadata.get("Model");
+        return model != null && !model.isEmpty() && !"-".equals(model);
+    }
 
     public boolean hasCachedMetadata(String path) {
         if (path == null || path.isBlank()) {

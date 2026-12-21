@@ -5,8 +5,6 @@ import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.ImageInfo;
 import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.UpdateMetadataRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -15,12 +13,11 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.sql.DataSource;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Repository for managing core image entities and their persistent state within the library.
@@ -49,8 +46,12 @@ import java.util.stream.Stream;
 @Repository
 public class ImageRepository {
 
-    private static final Logger log = LoggerFactory.getLogger(ImageRepository.class);
     private final JdbcClient jdbcClient;
+    /** Not indexable, so it never takes a query away from the sort or path indexes. */
+    private static final String COL_FILE_PATH = "file_path";
+    private static final String PRESENT = " AND COALESCE(is_missing, 0) = 0";
+    /** No further slash after the folder's own. SQLite counts characters, not Java chars. */
+    private static final String DIRECT_CHILD = " AND instr(substr(file_path, length(?) + 2), '/') = 0";
 
     public ImageRepository(DataSource dataSource) {
         this.jdbcClient = JdbcClient.create(dataSource);
@@ -74,7 +75,7 @@ public class ImageRepository {
         return jdbcClient.sql(sql)
                 .params(paths)
                 .query((rs, rowNum) -> new ImageInfo(
-                        rs.getString("file_path"),
+                        rs.getString(COL_FILE_PATH),
                         rs.getInt("rating"),
                         rs.getString("model"),
                         rs.getLong("modified")
@@ -94,35 +95,38 @@ public class ImageRepository {
      * @return A {@link Page} containing the list of file paths for the requested chunk.
      */
     public Page<String> findPathsByFolder(String folderPath, boolean recursive, Pageable pageable, ImageSort sort) {
-        String normalizedPath = folderPath.replace("\\", "/");
-        String countSql;
-        String querySql;
-        List<Object> params;
-
-        if (recursive) {
-            countSql = "SELECT COUNT(*) FROM images WHERE file_path LIKE ? || '%'";
-            querySql = "SELECT file_path FROM images WHERE file_path LIKE ? || '%' ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
-            params = List.of(normalizedPath, pageable.getPageSize(), pageable.getOffset());
-        } else {
-            String globPattern = normalizedPath + "/*";
-            String excludePattern = normalizedPath + "/*/*";
-            
-            countSql = "SELECT COUNT(*) FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ?";
-            querySql = "SELECT file_path FROM images WHERE file_path GLOB ? AND file_path NOT GLOB ? ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
-            params = List.of(globPattern, excludePattern, pageable.getPageSize(), pageable.getOffset());
+        String folder = folderPath.replace("\\", "/");
+        if (folder.endsWith("/")) {
+            folder = folder.substring(0, folder.length() - 1); // drive and filesystem roots
         }
 
-        Long total = jdbcClient.sql(countSql)
-                .params(recursive ? List.of(normalizedPath) : List.of(params.get(0), params.get(1)))
+        // A range rather than LIKE, so that no character in a folder name is a wildcard.
+        // '0' is the character after '/'.
+        List<Object> params = new ArrayList<>(List.of(folder + "/", folder + "0"));
+
+        Long total = jdbcClient.sql("SELECT COUNT(*) FROM images WHERE file_path >= ? AND file_path < ?" + PRESENT
+                        + (recursive ? "" : DIRECT_CHILD))
+                .params(recursive ? params : append(params, folder))
                 .query(Long.class)
                 .single();
 
+        // The + keeps the range off the file_path index, so the sort index serves ORDER BY.
+        String querySql = "SELECT file_path FROM images WHERE +file_path >= ? AND +file_path < ?" + PRESENT
+                + (recursive ? "" : DIRECT_CHILD) + " ORDER BY " + sort.orderBy() + " LIMIT ? OFFSET ?";
+        List<Object> pageParams = recursive ? params : append(params, folder);
+
         List<String> paths = jdbcClient.sql(querySql)
-                .params(params)
+                .params(append(pageParams, pageable.getPageSize(), pageable.getOffset()))
                 .query(String.class)
                 .list();
 
         return new PageImpl<>(paths, pageable, total);
+    }
+
+    private static List<Object> append(List<Object> params, Object... more) {
+        List<Object> all = new ArrayList<>(params);
+        Collections.addAll(all, more);
+        return all;
     }
 
     public int getIdByPath(String path) {
@@ -181,6 +185,9 @@ public class ImageRepository {
         if (path == null || path.isBlank()) {
             throw new ValidationException("Path is required for deletion.");
         }
+        jdbcClient.sql("DELETE FROM metadata_fts WHERE rowid IN (SELECT id FROM images WHERE file_path = ?)")
+                .param(path)
+                .update();
         jdbcClient.sql("DELETE FROM images WHERE file_path = ?")
                 .param(path)
                 .update();
@@ -195,6 +202,11 @@ public class ImageRepository {
         for (int i = 0; i < paths.size(); i += batchSize) {
             List<String> batch = paths.subList(i, Math.min(i + batchSize, paths.size()));
             String placeholders = batch.stream().map(p -> "?").collect(Collectors.joining(","));
+            // The search table has no foreign key, so its rows go first, while the ids still resolve.
+            jdbcClient.sql("DELETE FROM metadata_fts WHERE rowid IN "
+                            + "(SELECT id FROM images WHERE file_path IN (" + placeholders + "))")
+                    .params(batch)
+                    .update();
             String sql = "DELETE FROM images WHERE file_path IN (" + placeholders + ")";
             jdbcClient.sql(sql)
                     .params(batch)
@@ -202,18 +214,27 @@ public class ImageRepository {
         }
     }
 
-    public void forEachFilePath(Consumer<String> action) {
-        if (action == null) {
-            throw new ValidationException("Consumer action cannot be null.");
-        }
-        try (Stream<String> pathStream = jdbcClient.sql("SELECT file_path FROM images")
-                .query(String.class)
-                .stream()) {
-            pathStream.forEach(action);
-        } catch (Exception e) {
-            log.error("Error during streaming library traversal", e);
-            throw new ApplicationException("Failed to traverse image library.", e);
-        }
+    /** A row and whether its file was gone when last looked at. */
+    public record TrackedFile(int id, String path, boolean missing) {
+    }
+
+    /** Pages by id (primary key), so that a caller may update rows between pages. */
+    public List<TrackedFile> findTrackedFiles(int afterId, int limit) {
+        return jdbcClient.sql("SELECT id, file_path, COALESCE(is_missing, 0) AS missing FROM images "
+                        + "WHERE id > ? ORDER BY id LIMIT ?")
+                .param(afterId)
+                .param(limit)
+                .query((rs, rowNum) -> new TrackedFile(rs.getInt("id"), rs.getString(COL_FILE_PATH),
+                        rs.getBoolean("missing")))
+                .list();
+    }
+
+    @Transactional
+    public void updateHash(String path, String hash) {
+        jdbcClient.sql("UPDATE images SET file_hash = ? WHERE file_path = ?")
+                .param(hash)
+                .param(path)
+                .update();
     }
 
     /** An image row's id and stored path. */
@@ -249,7 +270,7 @@ public class ImageRepository {
                         + "AND (file_modified IS NULL OR file_size IS NULL) ORDER BY id LIMIT ?")
                 .param(afterId)
                 .param(limit)
-                .query((rs, rowNum) -> new ImagePath(rs.getInt("id"), rs.getString("file_path")))
+                .query((rs, rowNum) -> new ImagePath(rs.getInt("id"), rs.getString(COL_FILE_PATH)))
                 .list();
     }
 

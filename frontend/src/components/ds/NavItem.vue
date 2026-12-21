@@ -18,7 +18,7 @@ const emit = defineEmits(['click']);
 </script>
 
 <template>
-  <button
+  <button type="button"
     class="nav-item"
     :class="{ active }"
     @click="$emit('click', $event)"
@@ -37,20 +37,20 @@ const emit = defineEmits(['click']);
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5, 10px);
   width: 100%;
   text-align: left;
-  padding: 9px 12px 9px 14px;
+  padding: 9px var(--space-3, 12px) 9px var(--space-3-5, 14px);
   border-radius: var(--radius-md, 8px);
   border: none;
   cursor: pointer;
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   font-weight: 600;
   background: transparent;
   color: var(--color-text-tertiary, #6F7180);
-  transition: background var(--duration-fast, 120ms) var(--ease-standard),
-              color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: background var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)),
+              color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   outline: none;
 }
 
@@ -79,8 +79,8 @@ const emit = defineEmits(['click']);
 
 .nav-count {
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 11px;
-  padding: 1px 6px;
+  font-size: var(--text-caption, 11px);
+  padding: 1px var(--space-1-5, 6px);
   border-radius: var(--radius-full, 999px);
   background: var(--color-surface-2, #23252F);
   color: var(--color-text-tertiary, #6F7180);

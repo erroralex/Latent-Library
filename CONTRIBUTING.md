@@ -6,7 +6,7 @@ We welcome contributions! Please follow these guidelines.
 
 1.  **Prerequisites:**
     *   Java 21+ (JDK)
-    *   Node.js 20+ & npm
+    *   Node.js 22.12+ & npm
     *   No local Maven install needed — use the bundled wrapper (`./mvnw`).
 
 2.  **Backend:**

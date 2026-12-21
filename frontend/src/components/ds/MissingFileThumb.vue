@@ -54,7 +54,7 @@ defineProps({
 
 .missing-file-label {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--color-text-secondary, #9294A3);

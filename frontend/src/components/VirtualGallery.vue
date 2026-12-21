@@ -3,75 +3,70 @@
  * @file VirtualGallery.vue
  * @description A high-performance, grid-based image gallery component utilizing windowed rendering and infinite loading.
  *
- * This component is optimized for large datasets by implementing a "render window" (windowing).
- * Instead of mounting all loaded images, it only renders a subset of items around the current
- * scroll position, significantly reducing DOM nodes and improving browser performance.
+ * Only the rows near the viewport are mounted. All rows have the same height, so the rows that
+ * are not mounted are replaced by empty space of exactly their size and the scrollbar always
+ * covers the whole loaded list (see composables/galleryWindow.js).
  *
  * Key functionalities:
- * - **Windowed Rendering:** Only renders ±RENDER_WINDOW items around the scroll anchor to maintain a stable DOM budget.
- * - **Throttled Scroll Tracking:** Uses requestAnimationFrame to update the scroll anchor without blocking the main thread.
+ * - **Windowed Rendering:** Mounts the visible rows plus one viewport above and below.
+ * - **Throttled Scroll Tracking:** Uses requestAnimationFrame to follow the scroll position.
  * - **Dynamic Grid:** Automatically adjusts the number of columns based on container width and card size.
  * - **Infinite Loading:** Preserves Intersection Observer logic to trigger `loadMoreImages()` at the bottom of the scrollable area.
  * - **Multi-Selection:** Supports Shift+Click and Ctrl+Click for batch operations.
  */
 import {ref, computed, onMounted, onUnmounted, watch, nextTick} from 'vue';
 import {useBrowserStore} from '@/stores/browser';
+import {galleryWindow, scrollTopToReveal} from '@/composables/galleryWindow';
 import ImageCard from '@/components/ImageCard.vue';
 import {Loader2, Images} from 'lucide-vue-next';
 
-const RENDER_WINDOW = 200;
+const ROW_GAP = 8;
 
 const store = useBrowserStore();
 const galleryContainer = ref(null);
+const grid = ref(null);
 const observerTarget = ref(null);
 const gridCols = ref(4);
 
-const scrollAnchorIndex = ref(0);
+const scrollTop = ref(0);
+const viewportHeight = ref(0);
 let rafHandle = null;
 
-/**
- * Throttled scroll handler to update the scroll anchor index.
- * Uses requestAnimationFrame to ensure smooth performance during fast scrolling.
- */
+const readScrollPosition = () => {
+  if (!galleryContainer.value) return;
+  scrollTop.value = galleryContainer.value.scrollTop;
+  viewportHeight.value = galleryContainer.value.clientHeight;
+};
+
+/** Follows the scroll position at most once per frame. */
 const onScroll = () => {
   if (rafHandle) return;
-
   rafHandle = requestAnimationFrame(() => {
-    if (galleryContainer.value) {
-      const { scrollTop, scrollHeight, clientHeight } = galleryContainer.value;
-      if (scrollHeight > clientHeight) {
-        const scrollFraction = scrollTop / (scrollHeight - clientHeight);
-        scrollAnchorIndex.value = Math.floor(scrollFraction * store.files.length);
-      } else {
-        scrollAnchorIndex.value = 0;
-      }
-    }
     rafHandle = null;
+    readScrollPosition();
   });
 };
 
-/**
- * Computes a slice of store.files centered around the scrollAnchorIndex.
- * This prevents the DOM from becoming saturated with thousands of image elements.
- */
-const visibleFiles = computed(() => {
-  if (!store.files || store.files.length === 0) return [];
+const rowWindow = computed(() => galleryWindow({
+  scrollTop: scrollTop.value,
+  viewportHeight: viewportHeight.value,
+  count: store.files.length,
+  cols: gridCols.value,
+  cardSize: store.cardSize,
+  gap: ROW_GAP
+}));
 
-  const start = Math.max(0, scrollAnchorIndex.value - RENDER_WINDOW);
-  const end = Math.min(store.files.length, scrollAnchorIndex.value + RENDER_WINDOW);
+// Separate numbers, so that scrolling within a row does not render anything.
+const startRow = computed(() => rowWindow.value.startRow);
+const endRow = computed(() => rowWindow.value.endRow);
+const totalHeight = computed(() => rowWindow.value.totalHeight);
 
-  return store.files.slice(start, end);
-});
-
-const chunkedFiles = computed(() => {
-  const files = visibleFiles.value;
-  if (files.length === 0) return [];
-
-  const chunks = [];
-  for (let i = 0; i < files.length; i += gridCols.value) {
-    chunks.push(files.slice(i, i + gridCols.value));
+const visibleRows = computed(() => {
+  const rows = [];
+  for (let index = startRow.value; index < endRow.value; index++) {
+    rows.push({index, files: store.files.slice(index * gridCols.value, (index + 1) * gridCols.value)});
   }
-  return chunks;
+  return rows;
 });
 
 const updateGridCols = () => {
@@ -112,9 +107,11 @@ const setupObserver = () => {
 
 onMounted(() => {
   updateGridCols();
+  readScrollPosition();
 
   resizeObserver = new ResizeObserver(() => {
     updateGridCols();
+    readScrollPosition();
   });
   if (galleryContainer.value) {
     resizeObserver.observe(galleryContainer.value);
@@ -170,24 +167,21 @@ watch(() => store.selectedFile, (newPath) => {
   const selectedIndex = store.files.findIndex(f => f.path === newPath);
   if (selectedIndex === -1) return;
 
-  scrollAnchorIndex.value = selectedIndex;
-
   nextTick(() => {
-    const row = Math.floor(selectedIndex / gridCols.value);
-    const cardHeight = store.cardSize + 16; // card size + gap
-    const targetScrollTop = row * cardHeight;
-
     const container = galleryContainer.value;
-    const itemTop = targetScrollTop;
-    const itemBottom = targetScrollTop + cardHeight;
-    const visibleTop = container.scrollTop;
-    const visibleBottom = container.scrollTop + container.clientHeight;
+    if (!container || !grid.value) return;
 
-    if (itemTop < visibleTop) {
-      container.scrollTop = itemTop - cardHeight;
-    } else if (itemBottom > visibleBottom) {
-      container.scrollTop = itemBottom - container.clientHeight + cardHeight;
-    }
+    const gridTop = grid.value.offsetTop;
+    const current = container.scrollTop - gridTop;
+    const target = scrollTopToReveal({
+      index: selectedIndex,
+      scrollTop: current,
+      viewportHeight: container.clientHeight,
+      cols: gridCols.value,
+      cardSize: store.cardSize,
+      gap: ROW_GAP
+    });
+    if (target !== current) container.scrollTop = target + gridTop;
   });
 });
 
@@ -195,13 +189,15 @@ defineExpose({ gridCols });
 </script>
 
 <template>
-  <div class="h-full overflow-y-auto p-3 gallery-bg custom-scrollbar"
+  <div class="h-full overflow-y-auto relative p-3 gallery-bg custom-scrollbar"
        ref="galleryContainer"
        @scroll="onScroll">
 
-    <div class="flex flex-column gap-2">
-      <div v-for="(row, rowIndex) in chunkedFiles" :key="rowIndex" class="flex gap-2 justify-content-center">
-        <div v-for="file in row" :key="file.path"
+    <div ref="grid" class="relative" :style="{ height: totalHeight + 'px' }">
+      <div v-for="row in visibleRows" :key="row.index"
+           class="gallery-row flex justify-content-center"
+           :style="{ top: row.index * (store.cardSize + ROW_GAP) + 'px', gap: ROW_GAP + 'px' }">
+        <div v-for="file in row.files" :key="file.path"
              :style="{ width: store.cardSize + 'px', height: store.cardSize + 'px' }"
              class="image-card-wrapper transition-all transition-duration-100"
              :class="{ 'outline-active': store.selectedFiles.has(file.path) }"
@@ -211,8 +207,7 @@ defineExpose({ gridCols });
           <ImageCard :file="file" @contextmenu="onImageContextMenu"/>
 
         </div>
-        <div v-if="row.length < gridCols"
-             v-for="n in (gridCols - row.length)"
+        <div v-for="n in (gridCols - row.files.length)"
              :key="'spacer-' + n"
              :style="{ width: store.cardSize + 'px' }">
         </div>
@@ -238,6 +233,12 @@ defineExpose({ gridCols });
   background: transparent;
 }
 
+.gallery-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
 .image-card-wrapper {
   position: relative;
   border-radius: var(--radius-md, 8px);
@@ -248,7 +249,7 @@ defineExpose({ gridCols });
 .outline-active {
   position: relative;
   z-index: 1;
-  outline: 2px solid var(--color-accent-primary, #4FD8D0);
+  outline: var(--border-width-strong, 2px) solid var(--color-accent-primary, #4FD8D0);
   outline-offset: 2px;
   box-shadow: var(--glow-primary, 0 0 0 3px rgba(79, 216, 208, 0.16));
 }

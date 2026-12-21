@@ -18,7 +18,7 @@ import java.util.Set;
  * <p>
  * Key Responsibilities:
  * <ul>
- *   <li><b>Tag Association:</b> Persists new tags for an image, utilizing {@code INSERT OR IGNORE}
+ *   <li><b>Tag Association:</b> Persists new tags for an image, skipping pairs that already exist
  *   to prevent duplicate entries for the same image-tag pair.</li>
  *   <li><b>Tag Removal:</b> Deletes specific tag associations, allowing users to refine their
  *   image organization.</li>
@@ -43,9 +43,10 @@ public class TagRepository {
             throw new ValidationException("Tag content cannot be empty.");
         }
 
-        jdbcClient.sql("INSERT OR IGNORE INTO image_tags(image_id, tag) VALUES(?, ?)")
-                .param(imageId)
-                .param(tag)
+        // The table has no unique constraint, so OR IGNORE would ignore nothing. Uses idx_tags_text.
+        jdbcClient.sql("INSERT INTO image_tags(image_id, tag) SELECT ?, ? "
+                        + "WHERE NOT EXISTS (SELECT 1 FROM image_tags WHERE image_id = ? AND tag = ?)")
+                .params(imageId, tag, imageId, tag)
                 .update();
     }
 

@@ -16,6 +16,10 @@ const props = defineProps({
     type: Number,
     default: 1
   },
+  ariaLabel: {
+    type: String,
+    default: undefined
+  },
   disabled: {
     type: Boolean,
     default: false
@@ -35,6 +39,7 @@ const handleInput = (e) => {
   <div class="l-slider-wrapper" :class="{ disabled }">
     <input
       type="range"
+      :aria-label="ariaLabel"
       :value="modelValue"
       :min="min"
       :max="max"
@@ -61,7 +66,7 @@ const handleInput = (e) => {
   background: var(--color-surface-2, #23252F);
   outline: none;
   cursor: pointer;
-  transition: background var(--duration-fast, 120ms) var(--ease-standard);
+  transition: background var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .l-slider::-webkit-slider-thumb {
@@ -70,11 +75,11 @@ const handleInput = (e) => {
   height: 16px;
   border-radius: 50%;
   background: var(--color-accent-primary, #4FD8D0);
-  border: 2px solid var(--color-bg-canvas, #0A0A0D);
+  border: var(--border-width-strong, 2px) solid var(--color-bg-canvas, #0A0A0D);
   box-shadow: 0 1px 3px rgba(0,0,0,0.4);
   cursor: pointer;
-  transition: transform var(--duration-fast, 120ms) var(--ease-standard),
-              box-shadow var(--duration-fast, 120ms) var(--ease-standard);
+  transition: transform var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)),
+              box-shadow var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .l-slider::-webkit-slider-thumb:hover {
