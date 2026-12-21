@@ -2,6 +2,7 @@ package com.nilsson.backend.controller;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.ArgumentMatchers.any;
 import com.nilsson.backend.model.ImageSort;
 import com.nilsson.backend.model.AppSettings;
@@ -78,6 +79,16 @@ class SystemControllerTest {
                 .andExpect(status().isOk());
 
         verify(userDataManager).clearDatabase();
+    }
+
+    @Test
+    @DisplayName("POST /api/system/re-index-all should re-read the files without clearing anything")
+    void reIndexAll_ShouldKeepUserData() throws Exception {
+        mockMvc.perform(post("/api/system/re-index-all"))
+                .andExpect(status().isAccepted());
+
+        verify(indexingService, timeout(5000)).reindexLibrary();
+        verify(userDataManager, never()).clearDatabase();
     }
 
     @Test

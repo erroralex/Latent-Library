@@ -141,6 +141,31 @@ public class IndexingService {
         }
     }
 
+    /**
+     * Reads every file in the library again and replaces what was read from it before. Ratings,
+     * tags, notes and collections are not read from files and stay. A file that is not there is
+     * skipped, so it keeps its metadata. The future ends when all files have been read.
+     */
+    public CompletableFuture<Void> reindexLibrary() {
+        List<String> excludedPaths = dataManager.getExcludedPaths();
+        List<File> files = new ArrayList<>();
+        int lastId = 0;
+        List<ImageRepository.TrackedFile> batch;
+
+        while (!(batch = imageRepo.findTrackedFiles(lastId, RECONCILE_BATCH)).isEmpty()) {
+            for (ImageRepository.TrackedFile row : batch) {
+                lastId = row.id();
+                File file = pathService.resolve(row.path());
+                if (file.isFile() && !PathService.isExcluded(row.path(), excludedPaths)) {
+                    files.add(file);
+                }
+            }
+        }
+
+        logger.info("Re-reading {} files", files.size());
+        return readInBackground(files, new HashSet<>(files), statusTracker.startNewScan(files.size()));
+    }
+
     /** How a file's presence differs from what its row says. */
     private enum Presence {
         UNCHANGED, GONE, RETURNED
@@ -275,10 +300,10 @@ public class IndexingService {
         return readInBackground(files, Set.of(), scanId);
     }
 
-    /** {@code returned} are files that were gone, so what is stored about them may be stale. */
-    private CompletableFuture<Void> readInBackground(List<File> files, Set<File> returned, long scanId) {
+    /** {@code stale} are files to read even though something is stored about them. */
+    private CompletableFuture<Void> readInBackground(List<File> files, Set<File> stale, long scanId) {
         CompletableFuture<?>[] reads = files.stream()
-                .map(file -> claimAndRead(file, returned.contains(file))
+                .map(file -> claimAndRead(file, stale.contains(file))
                         .thenRun(() -> statusTracker.incrementProcessed(scanId)))
                 .toArray(CompletableFuture[]::new);
         return CompletableFuture.allOf(reads).whenComplete((ignored, error) -> statusTracker.finishScan(scanId));
