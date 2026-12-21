@@ -9,11 +9,12 @@
  *
  * Key functionalities:
  * - Programmatic Control: Exposed `show` and `hide` methods allow precise control over menu visibility and positioning.
- * - Dynamic Positioning: Automatically positions itself based on the mouse event coordinates.
+ * - Dynamic Positioning: Opens at the mouse pointer, or before it where it would leave the screen.
  * - Auto-closing: Implements global listeners to close the menu on clicks, scrolls, or subsequent context menu actions.
  * - Flexible Schema: Supports labels, icons, separators, and conditional visibility for menu items.
  */
-import {ref, onBeforeUnmount} from 'vue';
+import {ref, nextTick, onBeforeUnmount} from 'vue';
+import {menuPosition} from '@/composables/menuPosition';
 import CustomContextSubMenu from './CustomContextSubMenu.vue';
 
 const props = defineProps({
@@ -28,7 +29,7 @@ const x = ref(0);
 const y = ref(0);
 const menuRef = ref(null);
 
-const show = (event) => {
+const show = async (event) => {
   if (!event) {
     console.error("CustomContextMenu: No event passed to show()");
     return;
@@ -40,6 +41,16 @@ const show = (event) => {
   x.value = event.clientX;
   y.value = event.clientY;
   visible.value = true;
+
+  // Its size is known only once it is rendered, which is still before it is painted.
+  const pointer = {x: event.clientX, y: event.clientY};
+  await nextTick();
+  const menu = menuRef.value;
+  if (!menu) return;
+  const at = menuPosition(pointer, {width: menu.offsetWidth, height: menu.offsetHeight},
+      {width: window.innerWidth, height: window.innerHeight});
+  x.value = at.x;
+  y.value = at.y;
 
   setTimeout(() => {
     window.addEventListener('click', closeMenu);
@@ -86,13 +97,13 @@ defineExpose({show, hide});
   z-index: 999999 !important;
   min-width: 200px;
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-md, 8px);
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
-  padding: 4px;
+  padding: var(--space-1, 4px);
   color: var(--color-text-primary, #F2F3F7);
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   overflow: visible;
   user-select: none;
 }

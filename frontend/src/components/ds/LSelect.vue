@@ -8,6 +8,10 @@ const props = defineProps({
     type: Array,
     default: () => [] // [{ label: 'All', value: 'all' }]
   },
+  ariaLabel: {
+    type: String,
+    default: undefined
+  },
   disabled: {
     type: Boolean,
     default: false
@@ -31,6 +35,7 @@ const handleChange = (e) => {
   <div class="l-select-wrapper" :class="[size, { disabled }]">
     <select
       :value="modelValue"
+      :aria-label="ariaLabel"
       :disabled="disabled"
       class="l-select"
       @change="handleChange"
@@ -64,31 +69,31 @@ const handleChange = (e) => {
   width: 100%;
   background: var(--color-surface-1, #14151B);
   color: var(--color-text-primary, #F2F3F7);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-sm, 6px);
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   font-weight: 500;
-  padding-right: 32px;
+  padding-right: var(--space-8, 32px);
   outline: none;
   cursor: pointer;
-  transition: border-color var(--duration-fast, 120ms) var(--ease-standard),
-              box-shadow var(--duration-fast, 120ms) var(--ease-standard);
+  transition: border-color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)),
+              box-shadow var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .l-select-wrapper.sm .l-select {
   height: 30px;
-  padding-left: 10px;
-  font-size: 12px;
+  padding-left: var(--space-2-5, 10px);
+  font-size: var(--text-label, 12px);
 }
 .l-select-wrapper.md .l-select {
   height: 36px;
-  padding-left: 12px;
+  padding-left: var(--space-3, 12px);
 }
 .l-select-wrapper.lg .l-select {
   height: 42px;
-  padding-left: 14px;
-  font-size: 14px;
+  padding-left: var(--space-3-5, 14px);
+  font-size: var(--text-body, 14px);
 }
 
 .chevron-icon {
@@ -108,7 +113,7 @@ const handleChange = (e) => {
 .l-option {
   background: var(--color-surface-1, #14151B);
   color: var(--color-text-primary, #F2F3F7);
-  padding: 8px;
+  padding: var(--space-2, 8px);
 }
 
 .l-select:disabled {

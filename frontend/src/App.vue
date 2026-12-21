@@ -3,7 +3,7 @@
  * @file App.vue
  * @description The root layout shell of Latent Library powered by the Latent Design System.
  */
-import { computed, ref, onMounted } from 'vue';
+import { onMounted } from 'vue';
 import { RouterView, useRouter, useRoute } from 'vue-router';
 import Toast from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
@@ -21,8 +21,10 @@ const store = useBrowserStore();
 
 useUiZoom();
 
-onMounted(() => {
-  store.initialize();
+onMounted(async () => {
+  // The address is not read yet when the app mounts.
+  await router.isReady();
+  store.initialize(route.query.collection);
 });
 </script>
 

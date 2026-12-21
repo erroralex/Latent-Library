@@ -3,7 +3,7 @@
  * @file CollectionsView.vue
  * @description A comprehensive management interface for image collections, supporting static and dynamic (smart) groupings aligned with the Latent Design System.
  */
-import { ref, reactive, onMounted, computed, watch } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import api, { authenticatedUrl } from '@/services/api';
 import { useBrowserStore } from '@/stores/browser';
 import LButton from '@/components/ds/LButton.vue';
@@ -99,7 +99,7 @@ const editCollection = async (name) => {
 
       if (data.filters.rating === '0') selectedRating.value = 0;
       else if (data.filters.rating === 'Any Star Count') selectedRating.value = 'Any Star Count';
-      else selectedRating.value = data.filters.rating ? parseInt(data.filters.rating) : null;
+      else selectedRating.value = data.filters.rating ? Number.parseInt(data.filters.rating) : null;
 
       prompt.value = data.filters.prompt ? data.filters.prompt.join(', ') : '';
     } else {
@@ -304,8 +304,9 @@ onMounted(() => {
 
             <div class="grid grid-nogutter gap-3">
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">Models</label>
+                <span id="collection-models-label" class="field-label-ds block mb-1" style="cursor: default">Models</span>
                 <MultiSelect
+                  aria-labelledby="collection-models-label"
                   v-model="selectedModels"
                   :options="store.availableModels"
                   placeholder="Select Models"
@@ -316,8 +317,9 @@ onMounted(() => {
               </div>
 
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">Samplers</label>
+                <span id="collection-samplers-label" class="field-label-ds block mb-1" style="cursor: default">Samplers</span>
                 <MultiSelect
+                  aria-labelledby="collection-samplers-label"
                   v-model="selectedSamplers"
                   :options="store.availableSamplers"
                   placeholder="Select Samplers"
@@ -328,8 +330,9 @@ onMounted(() => {
               </div>
 
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">LoRAs</label>
+                <span id="collection-loras-label" class="field-label-ds block mb-1" style="cursor: default">LoRAs</span>
                 <MultiSelect
+                  aria-labelledby="collection-loras-label"
                   v-model="selectedLoras"
                   :options="store.availableLoras"
                   placeholder="Select LoRAs"
@@ -340,8 +343,9 @@ onMounted(() => {
               </div>
 
               <div class="col-12 md:col-6">
-                <label class="field-label-ds block mb-1">Rating</label>
+                <span id="collection-rating-label" class="field-label-ds block mb-1" style="cursor: default">Rating</span>
                 <Dropdown
+                  aria-labelledby="collection-rating-label"
                   v-model="selectedRating"
                   :options="ratingOptions"
                   optionLabel="label"
@@ -390,7 +394,7 @@ onMounted(() => {
 }
 
 .collection-card-ds {
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   max-width: 220px;
   margin: 0 auto;
 }
@@ -419,10 +423,10 @@ onMounted(() => {
   inset: 0;
   border-radius: var(--radius-md, 8px);
   overflow: hidden;
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   background: var(--color-surface-1, #14151B);
   box-shadow: var(--shadow-card, 0 8px 20px rgba(0, 0, 0, 0.4));
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .collection-card-ds:hover .stack-item {
@@ -439,13 +443,13 @@ onMounted(() => {
   width: 160px;
   height: 160px;
   background: var(--color-surface-1, #14151B);
-  border: 2px dashed var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width-strong, 2px) dashed var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
 }
 
 .field-label-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -454,18 +458,18 @@ onMounted(() => {
 
 .section-title-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   font-weight: 700;
   color: var(--color-text-primary, #F2F3F7);
 }
 
 .ds-input {
   background: var(--color-surface-2, #23252F) !important;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
   color: var(--color-text-primary, #F2F3F7) !important;
   border-radius: var(--radius-sm, 6px) !important;
   font-family: var(--font-sans, Inter, sans-serif) !important;
-  font-size: 13px !important;
+  font-size: var(--text-body-sm, 13px) !important;
 }
 
 .text-accent {

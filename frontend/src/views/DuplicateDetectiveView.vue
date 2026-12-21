@@ -11,7 +11,7 @@ import Dropdown from 'primevue/dropdown';
 import { useToast } from 'primevue/usetoast';
 import ImageSplitViewer from '@/components/ImageSplitViewer.vue';
 import ComparisonMetadataPanel from '@/components/ComparisonMetadataPanel.vue';
-import { Search, Trash2, Check, FastForward, RefreshCw } from 'lucide-vue-next';
+import { Search, Trash2, Check, FastForward } from 'lucide-vue-next';
 
 const toast = useToast();
 const splitViewerRef = ref(null);
@@ -39,14 +39,14 @@ const rightImage = computed(() => currentPair.value ? authenticatedUrl(`/api/ima
 // Resolution" banner agrees with what the BEST_RESOLUTION batch-resolve strategy would pick.
 const parseResolutionPixels = (resolution) => {
   if (!resolution || !resolution.includes('x')) return 0;
-  const [w, h] = resolution.split('x').map((part) => parseInt(part.trim(), 10));
+  const [w, h] = resolution.split('x').map((part) => Number.parseInt(part.trim(), 10));
   return Number.isFinite(w) && Number.isFinite(h) ? w * h : 0;
 };
 
 const parseFileSizeBytes = (size) => {
   if (!size) return 0;
   const clean = size.toUpperCase().replace(/\s/g, '').replace(',', '.');
-  const value = parseFloat(clean);
+  const value = Number.parseFloat(clean);
   if (!Number.isFinite(value)) return 0;
   if (clean.endsWith('MB')) return value * 1024 * 1024;
   if (clean.endsWith('KB')) return value * 1024;
@@ -290,11 +290,11 @@ onUnmounted(() => {
 
 .missing-badge-ds {
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   color: var(--color-warning, #F5B84E);
-  padding: 2px 8px;
+  padding: var(--space-0-5, 2px) var(--space-2, 8px);
   border-radius: var(--radius-sm, 6px);
 }
 

@@ -39,11 +39,11 @@ const toggle = () => {
 .l-switch-wrapper {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5, 10px);
   cursor: pointer;
   user-select: none;
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   color: var(--color-text-primary, #F2F3F7);
 }
 
@@ -53,9 +53,9 @@ const toggle = () => {
   height: 20px;
   border-radius: var(--radius-full, 999px);
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
-  transition: background var(--duration-base, 180ms) var(--ease-standard),
-              border-color var(--duration-base, 180ms) var(--ease-standard);
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  transition: background var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)),
+              border-color var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
   flex-shrink: 0;
 }
 
@@ -71,8 +71,8 @@ const toggle = () => {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #FFFFFF;
-  transition: transform var(--duration-base, 180ms) var(--ease-standard);
+  background: var(--color-switch-thumb, #FFFFFF);
+  transition: transform var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .l-switch-track.active .l-switch-thumb {

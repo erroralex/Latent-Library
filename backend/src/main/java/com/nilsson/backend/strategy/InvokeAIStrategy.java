@@ -58,18 +58,17 @@ public class InvokeAIStrategy implements MetadataStrategy {
             if (!value.isTextual() && !value.isNumber()) return;
             String text = value.asText();
 
-            if (key.equals("model_name") || key.equals("model_weights")) {
-                results.put(KEY_MODEL, text);
-            } else if (key.equals("positive_prompt") || (key.equals("prompt") && !results.containsKey("Prompt"))) {
-                results.put("Prompt", text);
-            } else if (key.equals("negative_prompt")) {
-                results.put("Negative", text);
-            } else if (key.equals("cfg_scale") || key.equals("cfg_rescale_multiplier")) {
-                results.put("CFG", text);
-            } else if ((key.equals("sampler_name") || key.equals("scheduler")) && !results.containsKey("Sampler")) {
-                results.put("Sampler", text);
-            } else if (key.equals("variant") && !results.containsKey(KEY_MODEL)) {
-                results.put(KEY_MODEL, text);
+            switch (key) {
+                case "model_name", "model_weights" -> results.put(KEY_MODEL, text);
+                case "positive_prompt" -> results.put("Prompt", text);
+                case "prompt" -> results.putIfAbsent("Prompt", text);
+                case "negative_prompt" -> results.put("Negative", text);
+                case "cfg_scale", "cfg_rescale_multiplier" -> results.put("CFG", text);
+                case "sampler_name", "scheduler" -> results.putIfAbsent("Sampler", text);
+                case "variant" -> results.putIfAbsent(KEY_MODEL, text);
+                default -> {
+                    // Other InvokeAI properties are not shown.
+                }
             }
         } catch (Exception e) {
             log.error("Error during InvokeAI JSON extraction for key: {}", key, e);

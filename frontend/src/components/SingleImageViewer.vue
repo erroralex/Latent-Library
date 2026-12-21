@@ -45,10 +45,15 @@ const thumbnailImageUrl = computed(() => {
   return authenticatedUrl(`/api/images/thumbnail?path=${encodeURIComponent(store.selectedFile)}`);
 });
 
+const cursorStyle = () => {
+  if (scale.value <= 1) return 'pointer';
+  return isPanning.value ? 'grabbing' : 'grab';
+};
+
 const imageStyle = computed(() => ({
   transform: `translate(${translate.value.x}px, ${translate.value.y}px) scale(${scale.value})`,
   transition: isPanning.value ? 'none' : 'transform 0.1s ease-out',
-  cursor: scale.value > 1 ? (isPanning.value ? 'grabbing' : 'grab') : 'pointer',
+  cursor: cursorStyle(),
   width: '100%',
   height: '100%',
   objectFit: 'contain'
@@ -61,6 +66,7 @@ const resetZoom = () => {
   isDragging.value = false;
 };
 
+// Immediate: the grid hands over to this viewer with an image already selected.
 watch(mainImageUrl, (newUrl) => {
   resetZoom();
   isHighResReady.value = false;
@@ -83,7 +89,7 @@ watch(mainImageUrl, (newUrl) => {
     }
   };
   img.src = newUrl;
-});
+}, {immediate: true});
 
 /**
  * Handles mouse wheel events to perform cursor-relative zooming.
@@ -193,6 +199,7 @@ onUnmounted(() => {
     >
       <img v-if="thumbnailImageUrl"
            :src="thumbnailImageUrl"
+           alt=""
            class="absolute inset-0 z-0"
            :style="imageStyle"
            decoding="async"
@@ -201,6 +208,7 @@ onUnmounted(() => {
       <img v-if="mainImageUrl"
            :key="mainImageUrl"
            :src="mainImageUrl"
+           alt="Current selection"
            class="absolute inset-0 z-1"
            :class="{ 'opacity-100': isHighResReady, 'opacity-0': !isHighResReady }"
            style="transition: opacity 0.3s ease;"
@@ -216,12 +224,14 @@ onUnmounted(() => {
       <div v-if="!mainImageUrl" class="text-white text-xl z-2">No image selected</div>
 
       <div
-          class="absolute left-0 top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
+          style="left: var(--covered-left, 0px)"
+          class="absolute top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
           @click="store.navigate(-1)">
         <ChevronLeft :size="36" class="nav-arrow-icon" />
       </div>
       <div
-          class="absolute right-0 top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
+          style="right: var(--covered-right, 0px)"
+          class="absolute top-0 bottom-0 w-4rem flex align-items-center justify-content-center nav-arrow-btn cursor-pointer transition-colors transition-duration-200 z-2"
           @click="store.navigate(1)">
         <ChevronRight :size="36" class="nav-arrow-icon" />
       </div>
@@ -238,7 +248,7 @@ onUnmounted(() => {
 
 .nav-arrow-btn {
   background: transparent;
-  transition: background var(--duration-fast, 120ms) var(--ease-standard);
+  transition: background var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .nav-arrow-btn:hover {
@@ -247,7 +257,7 @@ onUnmounted(() => {
 
 .nav-arrow-icon {
   color: var(--color-text-tertiary, #6F7180);
-  transition: color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .nav-arrow-btn:hover .nav-arrow-icon {

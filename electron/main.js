@@ -8,23 +8,26 @@
  * shutdown of all processes when the application is closed.
  */
 const {app, BrowserWindow, ipcMain, dialog, shell} = require('electron');
-const path = require('path');
-const {spawn} = require('child_process');
-const http = require('http');
-const fs = require('fs');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const http = require('node:http');
+const fs = require('node:fs');
+const {isWebLink, isAppUrl} = require('./links');
+const {macDataRoot} = require('./data-dir');
+const {removeStaleFile, stopProcess, jvmArgs, pinJarTimestamps} = require('./backend-process');
 
 // AppImages self-mount to a read-only, ephemeral FUSE mountpoint (e.g.
 // /tmp/.mount_XXXXXX/) at runtime, so app.getPath('exe') points inside that
 // mount rather than at the real file on disk. APPIMAGE is set by the AppImage
-// runtime to the actual .AppImage path, and PORTABLE_EXECUTABLE_DIR is set by
-// electron-builder's Windows portable target. Both must be checked before
-// falling back to app.getPath('exe').
+// runtime to the actual .AppImage path, so it is checked before falling back to
+// app.getPath('exe'), which on Windows (unzipped folder) is the right place.
+// On macOS the exe is inside the app bundle; see data-dir.js.
 function resolveAppDataDir() {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
-        return process.env.PORTABLE_EXECUTABLE_DIR;
-    }
     if (process.env.APPIMAGE) {
         return path.dirname(process.env.APPIMAGE);
+    }
+    if (process.platform === 'darwin' && app.isPackaged) {
+        return macDataRoot({exePath: app.getPath('exe'), userData: app.getPath('userData')});
     }
     return path.dirname(app.getPath('exe'));
 }
@@ -47,8 +50,11 @@ let backendProcess;
 let backendPort = null;
 let handshakeToken = null;
 let logStream = null;
+let stopping = false;
+let databaseTooNew = false;
 
 const JAR_NAME = 'backend.jar';
+const SHUTDOWN_TIMEOUT_MS = 5000;
 
 function getBackendPaths() {
     let javaExe, jarPath, workingDir, appDataDir;
@@ -123,8 +129,12 @@ function createWindow() {
     });
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        shell.openExternal(url);
+        openExternalLink(url);
         return { action: 'deny' };
+    });
+
+    mainWindow.webContents.on('will-navigate', (event, url) => {
+        if (!isAppUrl(url, backendPort)) event.preventDefault();
     });
 
     mainWindow.maximize();
@@ -144,6 +154,10 @@ function createWindow() {
     });
 }
 
+function openExternalLink(url) {
+    if (isWebLink(url)) shell.openExternal(url);
+}
+
 function startBackend() {
     try {
         const {javaExe, jarPath, workingDir, portFile, appDataDir, logFile} = getBackendPaths();
@@ -160,11 +174,15 @@ function startBackend() {
             if (logStream) logStream.write(msg + '\n');
         };
 
-        if (fs.existsSync(portFile)) {
-            try {
-                fs.unlinkSync(portFile);
-            } catch (e) {
-            }
+        // An old port file would send the window to a port that is no longer ours.
+        try {
+            removeStaleFile(portFile);
+        } catch (e) {
+            log(`CRITICAL ERROR: Cannot delete ${portFile}: ${e.message}`);
+            if (splashWindow) splashWindow.close();
+            dialog.showErrorBox("Startup Error", `Cannot delete the old port file:\n${portFile}\n\n${e.message}`);
+            app.quit();
+            return;
         }
 
         log(`Starting backend with: ${javaExe} -jar ${jarPath}`);
@@ -177,8 +195,10 @@ function startBackend() {
             return;
         }
 
+        if (app.isPackaged) pinJarTimestamps(jarPath);
+
         backendProcess = spawn(javaExe, [
-            '-jar', jarPath,
+            ...jvmArgs(jarPath, workingDir),
             `--app.data.dir=${appDataDir}`
         ], {
             cwd: workingDir,
@@ -188,6 +208,8 @@ function startBackend() {
         backendProcess.stdout.on('data', (data) => {
             const msg = data.toString();
             process.stdout.write(`[Backend]: ${msg}`);
+            // Printed by DatabaseConfig when it refuses the database.
+            if (msg.includes('DATABASE_TOO_NEW')) databaseTooNew = true;
             if (logStream) logStream.write(`[Backend]: ${msg}`);
         });
 
@@ -204,8 +226,13 @@ function startBackend() {
 
         backendProcess.on('close', (code) => {
             log(`Backend process exited with code ${code}`);
-            if (code !== 0 && !mainWindow) {
+            if (code !== 0 && !mainWindow && !stopping) {
                  if (splashWindow) splashWindow.close();
+                 if (databaseTooNew) {
+                     dialog.showErrorBox("Newer Library", "This library was last opened by a newer version of Latent Library.\n\nUpdate the app to open it. Nothing was changed.");
+                     app.quit();
+                     return;
+                 }
                  dialog.showErrorBox("Startup Error", `Backend exited unexpectedly with code ${code}.\nCheck ${logFile} for details.`);
             }
         });
@@ -216,7 +243,7 @@ function startBackend() {
                     const content = fs.readFileSync(portFile, 'utf8').trim();
                     const parts = content.split(':');
                     if (parts.length === 2) {
-                        backendPort = parseInt(parts[0]);
+                        backendPort = Number.parseInt(parts[0]);
                         handshakeToken = parts[1];
                         log(`Backend detected on port: ${backendPort}`);
                         clearInterval(pollInterval);
@@ -245,16 +272,19 @@ function startBackend() {
 app.on('ready', () => {
     createSplashWindow();
 
+    // The dialog no longer remembers its folder by itself.
+    let lastPickedFolder;
     ipcMain.handle('dialog:openDirectory', async () => {
         const {canceled, filePaths} = await dialog.showOpenDialog(mainWindow, {
-            properties: ['openDirectory']
+            properties: ['openDirectory'],
+            defaultPath: lastPickedFolder
         });
-        return canceled ? null : filePaths[0];
+        if (canceled) return null;
+        lastPickedFolder = filePaths[0];
+        return lastPickedFolder;
     });
 
-    ipcMain.on('open-external-link', (event, url) => {
-        shell.openExternal(url);
-    });
+    ipcMain.on('open-external-link', (event, url) => openExternalLink(url));
 
     ipcMain.on('window-minimize', () => mainWindow?.minimize());
     ipcMain.on('window-maximize', () => {
@@ -270,11 +300,33 @@ app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('will-quit', async (event) => {
-    if (logStream) logStream.end();
+app.on('will-quit', (event) => {
+    if (!backendProcess) {
+        if (logStream) logStream.end();
+        return;
+    }
 
-    if (backendProcess && backendPort) {
-        event.preventDefault();
+    // Quit only once the backend is gone, so it never outlives the app.
+    event.preventDefault();
+    if (stopping) return;
+    stopping = true;
+
+    stopProcess(backendProcess, {
+        requestShutdown,
+        kill: killBackendProcess,
+        timeoutMs: SHUTDOWN_TIMEOUT_MS
+    }).then(() => {
+        backendProcess = null;
+        app.quit();
+    });
+});
+
+function requestShutdown() {
+    return new Promise((resolve, reject) => {
+        if (!backendPort) {
+            reject(new Error('The backend is not listening yet'));
+            return;
+        }
         const req = http.request({
             hostname: '127.0.0.1', // Use 127.0.0.1 for shutdown request too
             port: backendPort,
@@ -283,38 +335,30 @@ app.on('will-quit', async (event) => {
             headers: {
                 'Authorization': `Bearer ${handshakeToken}`
             }
-        }, () => {
-            setTimeout(() => {
-                backendProcess = null;
-                app.quit();
-            }, 500);
+        }, (res) => {
+            res.resume();
+            if (res.statusCode === 200) resolve();
+            else reject(new Error(`Shutdown refused with status ${res.statusCode}`));
         });
-        req.on('error', () => {
-            killBackendProcess();
-            app.quit();
-        });
+        req.on('error', reject);
         req.end();
-    } else {
-        killBackendProcess();
-    }
-});
+    });
+}
 
 function killBackendProcess() {
-    if (backendProcess) {
-        if (process.platform === 'win32') {
-            try {
-                const {execSync} = require('child_process');
-                execSync(`taskkill /pid ${backendProcess.pid} /f /t`);
-            } catch (e) {
-                console.error("Failed to kill backend process on Windows:", e);
-            }
-        } else {
-            try {
-                process.kill(-backendProcess.pid, 'SIGTERM');
-            } catch (e) {
-                backendProcess.kill('SIGKILL');
-            }
+    if (!backendProcess) return;
+    if (process.platform === 'win32') {
+        try {
+            const {execSync} = require('node:child_process');
+            execSync(`taskkill /pid ${backendProcess.pid} /f /t`);
+        } catch (e) {
+            console.error("Failed to kill backend process on Windows:", e);
         }
-        backendProcess = null;
+    } else {
+        try {
+            process.kill(-backendProcess.pid, 'SIGKILL');
+        } catch (e) {
+            backendProcess.kill('SIGKILL');
+        }
     }
 }

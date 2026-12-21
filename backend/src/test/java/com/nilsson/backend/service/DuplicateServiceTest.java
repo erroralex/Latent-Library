@@ -1,6 +1,7 @@
 package com.nilsson.backend.service;
 
 import com.nilsson.backend.model.DuplicatePair;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -57,14 +58,12 @@ class DuplicateServiceTest {
     Path tempDir;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         File dbFile = tempDir.resolve("test-duplicates.db").toFile();
         String connectionString = "jdbc:sqlite:" + dbFile.getAbsolutePath();
         this.dataSource = new DriverManagerDataSource(connectionString);
 
-        try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
-            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS images (id INTEGER PRIMARY KEY AUTOINCREMENT, file_path TEXT UNIQUE, file_hash TEXT, dhash INTEGER, last_scanned INTEGER)");
-        }
+        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load().migrate();
 
         duplicateService = new DuplicateService(dataSource, pathService, userDataManager, dHashService, 2);
     }

@@ -3,11 +3,13 @@
  * @file ComparisonMetadataPanel.vue
  * @description A reusable sidebar component for displaying and comparing image metadata aligned with the Latent Design System.
  */
-import { computed } from 'vue';
+import {useId, computed} from 'vue';
 import InputText from 'primevue/inputtext';
 import LButton from '@/components/ds/LButton.vue';
 import api from '@/services/api';
 import { Folder, Check, Star, Trophy } from 'lucide-vue-next';
+
+const fieldId = useId();
 
 const props = defineProps({
   metadata: { type: Object, required: false },
@@ -71,41 +73,41 @@ const openFileLocation = async () => {
 
       <div class="metadata-grid grid grid-nogutter gap-2 mb-3">
         <div class="col-12">
-          <label class="field-label-ds">Model</label>
-          <InputText :value="metadata.Model || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-model`">Model</label>
+          <InputText :id="`${fieldId}-model`" :value="metadata.Model || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Sampler</label>
-          <InputText :value="metadata.Sampler || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-sampler`">Sampler</label>
+          <InputText :id="`${fieldId}-sampler`" :value="metadata.Sampler || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Scheduler</label>
-          <InputText :value="metadata.Scheduler || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-scheduler`">Scheduler</label>
+          <InputText :id="`${fieldId}-scheduler`" :value="metadata.Scheduler || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Steps</label>
-          <InputText :value="metadata.Steps || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-steps`">Steps</label>
+          <InputText :id="`${fieldId}-steps`" :value="metadata.Steps || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Resolution</label>
-          <InputText :value="metadata.Resolution || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-resolution`">Resolution</label>
+          <InputText :id="`${fieldId}-resolution`" :value="metadata.Resolution || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Size</label>
-          <InputText :value="metadata.FileSize || '-'" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-size`">Size</label>
+          <InputText :id="`${fieldId}-size`" :value="metadata.FileSize || '-'" readonly class="w-full ds-input" />
         </div>
         <div class="col-6">
-          <label class="field-label-ds">Format</label>
-          <InputText :value="fileFormat" readonly class="w-full ds-input" />
+          <label class="field-label-ds" :for="`${fieldId}-format`">Format</label>
+          <InputText :id="`${fieldId}-format`" :value="fileFormat" readonly class="w-full ds-input" />
         </div>
         <div class="col-12">
-          <label class="field-label-ds">Prompt</label>
+          <span class="field-label-ds" style="cursor: default">Prompt</span>
           <div class="ds-box p-2 text-xs line-height-2 select-text overflow-y-auto" style="max-height: 100px;">
             {{ metadata.Prompt || 'No prompt' }}
           </div>
         </div>
         <div class="col-12">
-          <label class="field-label-ds text-danger font-bold">Negative Prompt</label>
+          <span class="field-label-ds text-danger font-bold" style="cursor: default">Negative Prompt</span>
           <div class="ds-box p-2 text-xs line-height-2 select-text overflow-y-auto" style="max-height: 80px;">
             {{ metadata.Negative || 'None' }}
           </div>
@@ -141,14 +143,14 @@ const openFileLocation = async () => {
   width: 300px;
   min-width: 300px;
   background: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-lg, 12px);
   box-shadow: var(--shadow-card, 0 1px 2px rgba(0,0,0,0.4));
 }
 
 .header-title-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 14px;
+  font-size: var(--text-body, 14px);
   font-weight: 700;
   background: var(--gradient-brand-text, linear-gradient(90deg, #67E0D8, #9B7EF5));
   -webkit-background-clip: text;
@@ -158,7 +160,7 @@ const openFileLocation = async () => {
 
 .folder-link-ds {
   color: var(--color-text-secondary, #9294A3);
-  transition: color var(--duration-fast, 120ms) var(--ease-standard);
+  transition: color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .folder-link-ds:hover {
@@ -168,26 +170,26 @@ const openFileLocation = async () => {
 .field-label-ds {
   display: block;
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--color-text-secondary, #9294A3);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1, 4px);
 }
 
 .ds-input {
   background: var(--color-surface-2, #23252F) !important;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
   color: var(--color-text-primary, #F2F3F7) !important;
   border-radius: var(--radius-sm, 6px) !important;
   font-family: var(--font-sans, Inter, sans-serif) !important;
-  font-size: 12px !important;
+  font-size: var(--text-label, 12px) !important;
 }
 
 .ds-box {
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
   color: var(--color-text-primary, #F2F3F7);
 }
@@ -210,14 +212,14 @@ const openFileLocation = async () => {
 
 .best-banner-ds {
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 6px 10px;
+  padding: var(--space-1-5, 6px) var(--space-2-5, 10px);
   border-radius: var(--radius-sm, 6px);
   background: var(--color-accent-primary-bg, rgba(79, 216, 208, 0.12));
   color: var(--color-accent-primary, #4FD8D0);
-  border: 1px solid var(--color-accent-primary, #4FD8D0);
+  border: var(--border-width, 1px) solid var(--color-accent-primary, #4FD8D0);
 }
 </style>

@@ -19,6 +19,23 @@ branch deletion are blocked for everyone.
 
 ---
 
+## Dry run
+
+Builds the packages on all three systems without releasing: nothing is tagged, no release is
+created, and the version does not need a bump.
+
+```bash
+gh workflow run build.yml --ref development
+gh run list --workflow build.yml --limit 1     # find the run id
+gh run watch <run-id>
+gh run download <run-id> --dir <empty folder>
+```
+
+The packages are also listed under **Artifacts** on the run's page, and are kept for 7 days.
+The run does not exercise tagging, the upload to a release or publishing.
+
+---
+
 ## 1. Bump the version (on `development`)
 
 The release version is read from `electron/package.json`. Keep all three in step:
@@ -57,8 +74,9 @@ The workflow:
 1.  **Tag and create draft release:** reads the version, **fails if tag `v<version>` already
     exists** (you forgot step 1), otherwise tags the merge commit and creates a draft release
     with generated notes.
-2.  **Build on windows / ubuntu / macos:** builds the backend, frontend, and a bundled JRE,
-    and uploads the installers to the draft release.
+2.  **Build on windows / ubuntu / macos:** builds the backend, frontend, and the runtime folder
+    (`npm run runtime` in `electron/`, see [BUILDING.md](BUILDING.md)), and uploads the packages
+    to the draft release.
 3.  **Publish release:** runs only when all three builds succeed, and makes the release public
     and marks it as latest. If any build fails, the release stays a draft.
 
@@ -79,7 +97,7 @@ Or on GitHub: **Actions** tab, **Build and Release** workflow.
 
 Once the run is green, the release is public under **Releases** with these assets:
 
-*   `.exe` (Windows, portable)
+*   `.zip` (Windows)
 *   `.AppImage` (Linux)
 *   `.dmg` (macOS)
 

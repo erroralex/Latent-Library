@@ -11,9 +11,13 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -100,5 +104,29 @@ class DatabaseBackupServiceTest {
         assertTrue(Files.exists(backupPath));
         // If it was overwritten, it should now be a binary SQLite file, not the text we wrote
         assertTrue(backupPath.toFile().length() > "old stale data".length());
+    }
+
+    @Test
+    @DisplayName("performBackup should work in a folder with a quote in its name")
+    void testBackupPathWithQuote() {
+        Path appDir = tempDir.resolve("o'brien");
+
+        new DatabaseBackupService(dataSource, appDir.toString(), "backup.db.bak").performBackup();
+
+        assertTrue(Files.exists(appDir.resolve("data").resolve("backup.db.bak")));
+    }
+
+    @Test
+    @DisplayName("A failing backup should keep the previous one")
+    void testFailingBackupKeepsPreviousFile() throws Exception {
+        Path dataDir = tempDir.resolve("data");
+        Files.createDirectories(dataDir);
+        Path backupPath = Files.writeString(dataDir.resolve("backup.db.bak"), "previous backup");
+        DataSource broken = mock(DataSource.class);
+        when(broken.getConnection()).thenThrow(new SQLException("disk I/O error"));
+
+        new DatabaseBackupService(broken, tempDir.toString(), "backup.db.bak").performBackup();
+
+        assertEquals("previous backup", Files.readString(backupPath));
     }
 }

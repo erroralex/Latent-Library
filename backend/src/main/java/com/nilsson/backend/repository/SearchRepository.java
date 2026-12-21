@@ -73,6 +73,17 @@ public class SearchRepository {
                 .list();
     }
 
+    /** How many images {@link #findPaths} would return without paging. */
+    public long countPaths(String query, Map<String, List<String>> filters, String collectionName) {
+        List<Object> params = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM images i ");
+        appendCriteria(sql, params, query, filters, collectionName, collectionName);
+        return jdbcClient.sql(sql.toString())
+                .params(params)
+                .query(Long.class)
+                .single();
+    }
+
     private List<String> search(String query, Map<String, List<String>> filters, String collectionName,
                                 String excludedFrom, ImageSort sort, int offset, int limit) {
         if (offset < 0) throw new ValidationException("Offset cannot be negative.");
@@ -99,43 +110,7 @@ public class SearchRepository {
             sql.append("JOIN collections c ON ci.collection_id = c.id ");
         }
 
-        List<String> ftsClauses = new ArrayList<>();
-
-        if (query != null && !query.isBlank()) {
-            String generalQuery = Arrays.stream(query.trim().split("\\s+"))
-                    .map(s -> NON_ALPHANUMERIC.matcher(s).replaceAll(" ") + "*")
-                    .collect(Collectors.joining(" AND "));
-
-            boolean includeAiTags = filters != null && filters.containsKey(FILTER_INCLUDE_AI_TAGS) &&
-                    "true".equalsIgnoreCase(filters.get(FILTER_INCLUDE_AI_TAGS).get(0));
-
-            if (includeAiTags) {
-                ftsClauses.add("(" + generalQuery + ")");
-            } else {
-                ftsClauses.add("global_text : (" + generalQuery + ")");
-            }
-        }
-
-        if (filters != null) {
-            for (Map.Entry<String, List<String>> entry : filters.entrySet()) {
-                String key = entry.getKey();
-                List<String> values = entry.getValue();
-
-                if (FILTER_INCLUDE_AI_TAGS.equals(key)) continue;
-                if (values == null || values.isEmpty()) continue;
-
-                List<String> validValues = values.stream()
-                        .filter(v -> v != null && !v.isBlank() && !"All".equalsIgnoreCase(v))
-                        .toList();
-                if (validValues.isEmpty()) continue;
-                if (FILTER_RATING.equals(key)) continue;
-
-                String fieldQuery = validValues.stream()
-                        .map(v -> FtsService.formatFtsToken(key, v))
-                        .collect(Collectors.joining(" OR "));
-                ftsClauses.add("(" + fieldQuery + ")");
-            }
-        }
+        List<String> ftsClauses = ftsClauses(query, filters);
 
         sql.append("WHERE COALESCE(i.is_missing, 0) = 0 ");
 
@@ -151,9 +126,7 @@ public class SearchRepository {
         }
 
         if (filters != null && filters.containsKey(FILTER_RATING)) {
-            List<String> ratingValues = filters.get(FILTER_RATING).stream()
-                    .filter(v -> v != null && !v.isBlank() && !"All".equalsIgnoreCase(v))
-                    .toList();
+            List<String> ratingValues = chosenValues(filters.get(FILTER_RATING));
             if (!ratingValues.isEmpty()) {
                 handleRatingFilter(sql, params, ratingValues);
             }
@@ -166,6 +139,53 @@ public class SearchRepository {
             params.add(excludedFrom);
         }
 
+    }
+
+    /** The full-text conditions for the query and for every metadata filter. */
+    private List<String> ftsClauses(String query, Map<String, List<String>> filters) {
+        List<String> clauses = new ArrayList<>();
+        if (query != null && !query.isBlank()) {
+            clauses.add(textClause(query, filters));
+        }
+        if (filters != null) {
+            for (Map.Entry<String, List<String>> entry : filters.entrySet()) {
+                String key = entry.getKey();
+                // Tags are a switch on the text search, and rating is a column of its own.
+                if (!FILTER_INCLUDE_AI_TAGS.equals(key) && !FILTER_RATING.equals(key)) {
+                    addFieldClause(clauses, key, entry.getValue());
+                }
+            }
+        }
+        return clauses;
+    }
+
+    private String textClause(String query, Map<String, List<String>> filters) {
+        String generalQuery = Arrays.stream(query.trim().split("\\s+"))
+                .map(s -> NON_ALPHANUMERIC.matcher(s).replaceAll(" ") + "*")
+                .collect(Collectors.joining(" AND "));
+
+        List<String> aiTags = filters == null ? null : filters.get(FILTER_INCLUDE_AI_TAGS);
+        boolean includeAiTags = aiTags != null && !aiTags.isEmpty() && "true".equalsIgnoreCase(aiTags.get(0));
+
+        return includeAiTags ? "(" + generalQuery + ")" : "global_text : (" + generalQuery + ")";
+    }
+
+    private void addFieldClause(List<String> clauses, String key, List<String> values) {
+        if (values == null || values.isEmpty()) return;
+        List<String> chosen = chosenValues(values);
+        if (chosen.isEmpty()) return;
+
+        String fieldQuery = chosen.stream()
+                .map(v -> FtsService.formatFtsToken(key, v))
+                .collect(Collectors.joining(" OR "));
+        clauses.add("(" + fieldQuery + ")");
+    }
+
+    /** The values that restrict anything: "All" and blanks do not. */
+    private static List<String> chosenValues(List<String> values) {
+        return values.stream()
+                .filter(v -> v != null && !v.isBlank() && !"All".equalsIgnoreCase(v))
+                .toList();
     }
 
     private void handleRatingFilter(StringBuilder sql, List<Object> params, List<String> values) {

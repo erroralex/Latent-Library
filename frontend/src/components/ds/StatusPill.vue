@@ -35,12 +35,12 @@ const statusText = computed(() => {
 .status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
+  gap: var(--space-1-5, 6px);
+  padding: 3px var(--space-2-5, 10px);
   border-radius: var(--radius-full, 999px);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   font-weight: 600;
   letter-spacing: 0.02em;
   user-select: none;

@@ -9,7 +9,7 @@ import LButton from '@/components/ds/LButton.vue';
 import LCard from '@/components/ds/LCard.vue';
 import LIconButton from '@/components/ds/LIconButton.vue';
 import { useToast } from 'primevue/usetoast';
-import { Shield, Download, X, Upload } from 'lucide-vue-next';
+import { Shield, Download, X } from 'lucide-vue-next';
 
 const toast = useToast();
 const fileInput = ref(null);
@@ -77,7 +77,7 @@ const scrubAndDownload = async () => {
     link.setAttribute('download', fileName);
     document.body.appendChild(link);
     link.click();
-    document.body.removeChild(link);
+    link.remove();
     window.URL.revokeObjectURL(url);
 
     toast.add({ severity: 'success', summary: 'Success', detail: 'Metadata scrubbed & downloaded', life: 3000 });
@@ -117,6 +117,7 @@ const clear = () => {
           <input
             type="file"
             ref="fileInput"
+            aria-label="Choose an image to scrub"
             class="hidden"
             accept="image/png, image/jpeg, image/webp"
             @change="handleFileSelect"
@@ -169,7 +170,7 @@ const clear = () => {
   height: 72px;
   border-radius: 50%;
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -177,9 +178,9 @@ const clear = () => {
 
 .drop-zone-ds {
   background: var(--color-surface-2, #23252F);
-  border: 2px dashed var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width-strong, 2px) dashed var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-lg, 12px);
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .drop-zone-ds:hover, .drop-zone-active {
@@ -196,7 +197,7 @@ const clear = () => {
 }
 
 .preview-box {
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
 }
 </style>

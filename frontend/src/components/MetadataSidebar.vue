@@ -23,7 +23,7 @@
  * - **Custom Metadata Editing:** Allows users to override prompts, models, and add personal notes.
  */
 import {useBrowserStore} from '@/stores/browser';
-import {computed, ref, watch} from 'vue';
+import {useId, computed, ref, watch} from 'vue';
 import api from '@/services/api';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
@@ -34,6 +34,8 @@ import Dialog from 'primevue/dialog';
 import LButton from '@/components/ds/LButton.vue';
 import { Copy, X, FolderOpen, Code2, Tags, Pencil, Check, Star } from 'lucide-vue-next';
 import {useToast} from 'primevue/usetoast';
+
+const fieldId = useId();
 
 
 const store = useBrowserStore();
@@ -122,7 +124,7 @@ const formattedRawMeta = computed(() => {
   try {
     const parsed = JSON.parse(meta.value.Raw);
     return JSON.stringify(parsed, null, 2);
-  } catch (e) {
+  } catch {
     return meta.value.Raw;
   }
 });
@@ -152,7 +154,7 @@ const saveMetadata = async () => {
     await store.updateMetadata(editForm.value);
     isEditing.value = false;
     toast.add({severity: 'success', summary: 'Saved', detail: 'Metadata updated successfully', life: 2000});
-  } catch (e) {
+  } catch {
     toast.add({severity: 'error', summary: 'Error', detail: 'Failed to save metadata', life: 3000});
   }
 };
@@ -265,37 +267,37 @@ const cancelEdit = () => {
 
         <div class="grid grid-nogutter gap-3">
           <div class="col-11">
-            <label class="block text-xs text-500 mb-1">Model</label>
-            <InputText :value="meta.custom_model || meta.Model || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-model`">Model</label>
+            <InputText :id="`${fieldId}-model`" :value="meta.custom_model || meta.Model || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Sampler</label>
-            <InputText :value="meta.Sampler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-sampler`">Sampler</label>
+            <InputText :id="`${fieldId}-sampler`" :value="meta.Sampler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Scheduler</label>
-            <InputText :value="meta.Scheduler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-scheduler`">Scheduler</label>
+            <InputText :id="`${fieldId}-scheduler`" :value="meta.Scheduler || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-11">
-            <label class="block text-xs text-500 mb-1">Seed</label>
-            <InputText :value="meta.Seed || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-seed`">Seed</label>
+            <InputText :id="`${fieldId}-seed`" :value="meta.Seed || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
 
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">CFG</label>
-            <InputText :value="meta.CFG || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-cfg`">CFG</label>
+            <InputText :id="`${fieldId}-cfg`" :value="meta.CFG || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Steps</label>
-            <InputText :value="meta.Steps || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-steps`">Steps</label>
+            <InputText :id="`${fieldId}-steps`" :value="meta.Steps || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Resolution</label>
-            <InputText :value="meta.Resolution || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-resolution`">Resolution</label>
+            <InputText :id="`${fieldId}-resolution`" :value="meta.Resolution || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
           <div class="col-5">
-            <label class="block text-xs text-500 mb-1">Size</label>
-            <InputText :value="meta.FileSize || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
+            <label class="block text-xs text-500 mb-1" :for="`${fieldId}-size`">Size</label>
+            <InputText :id="`${fieldId}-size`" :value="meta.FileSize || '-'" readonly class="w-full p-inputtext-sm glass-input"/>
           </div>
         </div>
 
@@ -331,23 +333,23 @@ const cancelEdit = () => {
 
       <div v-else class="flex flex-column gap-3">
         <div>
-          <label class="block text-xs font-bold text-blue-400 mb-2">User Notes</label>
-          <Textarea v-model="editForm.userNotes" rows="4" class="w-full glass-input" placeholder="Add your personal notes here..."/>
+          <label for="edit-user-notes" class="block text-xs font-bold text-blue-400 mb-2">User Notes</label>
+          <Textarea id="edit-user-notes" v-model="editForm.userNotes" rows="4" class="w-full glass-input" placeholder="Add your personal notes here..."/>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-500 mb-2">Custom Prompt Override</label>
-          <Textarea v-model="editForm.customPrompt" rows="6" class="w-full glass-input" placeholder="Override the extracted prompt..."/>
+          <label for="edit-custom-prompt" class="block text-xs font-bold text-500 mb-2">Custom Prompt Override</label>
+          <Textarea id="edit-custom-prompt" v-model="editForm.customPrompt" rows="6" class="w-full glass-input" placeholder="Override the extracted prompt..."/>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-red-400 mb-2">Custom Negative Prompt Override</label>
-          <Textarea v-model="editForm.customNegativePrompt" rows="4" class="w-full glass-input" placeholder="Override the extracted negative prompt..."/>
+          <label for="edit-negative-prompt" class="block text-xs font-bold text-red-400 mb-2">Custom Negative Prompt Override</label>
+          <Textarea id="edit-negative-prompt" v-model="editForm.customNegativePrompt" rows="4" class="w-full glass-input" placeholder="Override the extracted negative prompt..."/>
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-500 mb-2">Custom Model Override</label>
-          <InputText v-model="editForm.customModel" class="w-full glass-input" placeholder="Override model name..."/>
+          <label for="edit-custom-model" class="block text-xs font-bold text-500 mb-2">Custom Model Override</label>
+          <InputText id="edit-custom-model" v-model="editForm.customModel" class="w-full glass-input" placeholder="Override model name..."/>
         </div>
       </div>
     </div>
@@ -374,13 +376,13 @@ const cancelEdit = () => {
 <style scoped>
 .metadata-sidebar-glass {
   background: var(--color-surface-1, #14151B);
-  border-left: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-left: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   box-shadow: var(--shadow-panel, 0 20px 60px -20px rgba(0,0,0,0.65));
 }
 
 .glass-box {
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
 }
 
@@ -389,13 +391,13 @@ const cancelEdit = () => {
   align-items: center;
   background: var(--color-surface-2, #23252F) !important;
   color: var(--color-accent-secondary, #9B7EF5) !important;
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.08)) !important;
   border-radius: var(--radius-sm, 6px) !important;
   font-family: var(--font-mono, "JetBrains Mono", monospace) !important;
-  font-size: 11px !important;
-  padding: 4px 10px !important;
+  font-size: var(--text-caption, 11px) !important;
+  padding: var(--space-1, 4px) var(--space-2-5, 10px) !important;
   word-break: break-all;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .lora-chip:hover {
@@ -408,8 +410,8 @@ const cancelEdit = () => {
 .ai-tag-chip {
   background: var(--color-accent-primary-bg, rgba(79, 216, 208, 0.12)) !important;
   color: var(--color-accent-primary, #4FD8D0) !important;
-  border: 1px solid rgba(79, 216, 208, 0.25) !important;
-  border-radius: 999px !important;
+  border: var(--border-width, 1px) solid rgba(79, 216, 208, 0.25) !important;
+  border-radius: var(--radius-full, 999px) !important;
 }
 
 :deep(.ai-tag-chip.p-chip:hover),
@@ -442,24 +444,25 @@ const cancelEdit = () => {
   border-color: var(--color-border-subtle, rgba(255, 255, 255, 0.06)) !important;
 }
 
-.star-btn:focus {
+.star-btn:focus:not(:focus-visible) {
   box-shadow: none !important;
   outline: none !important;
 }
 
 .raw-meta-pre {
   background: var(--color-surface-2, #23252F);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
-  padding: 16px;
+  padding: var(--space-4, 16px);
   color: var(--color-text-primary, #F2F3F7);
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 12px;
+  font-size: var(--text-label, 12px);
   line-height: 1.5;
   max-height: 60vh;
   overflow-y: auto;
   white-space: pre-wrap;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: anywhere;
   margin: 0;
 }
 </style>

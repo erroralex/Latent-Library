@@ -1,0 +1,38 @@
+{
+  "assets/css/components/primevue-overrides.css": {
+    "raw-px": 7
+  },
+  "components/ImageSplitViewer.vue": {
+    "raw-px": 3
+  },
+  "components/TaggerSidebar.vue": {
+    "raw-px": 1
+  },
+  "components/VirtualGallery.vue": {
+    "raw-px": 1
+  },
+  "components/ds/LBadge.vue": {
+    "raw-px": 2
+  },
+  "components/ds/LButton.vue": {
+    "raw-px": 1
+  },
+  "components/ds/LDialog.vue": {
+    "raw-px": 1
+  },
+  "components/ds/LInput.vue": {
+    "raw-px": 2
+  },
+  "components/ds/NavItem.vue": {
+    "raw-px": 5
+  },
+  "components/ds/SegmentedControl.vue": {
+    "raw-px": 1
+  },
+  "components/ds/StatusPill.vue": {
+    "raw-px": 1
+  },
+  "views/SpeedSorterView.vue": {
+    "raw-px": 1
+  }
+}

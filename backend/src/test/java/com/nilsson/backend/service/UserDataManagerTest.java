@@ -254,4 +254,73 @@ class UserDataManagerTest {
         userDataManager.findFilesWithFilters(null, filters, ImageSort.NEWEST, 0, 100).join();
         verify(collectionService).refreshSmartCollection("Smart");
     }
+
+    @Test
+    @DisplayName("A rename takes over the name of a file that is gone")
+    void renameFile_ReplacesTheRowOfAMissingFile(@TempDir Path tempDir) throws IOException {
+        File file = Files.createFile(tempDir.resolve("a.png")).toFile();
+        when(pathService.getNormalizedAbsolutePath(any(File.class)))
+                .thenAnswer(inv -> inv.<File>getArgument(0).getName());
+        when(imageRepo.getIdByPath("b.png")).thenReturn(3);
+
+        userDataManager.renameFile(file, "b.png");
+
+        var order = inOrder(imageRepo);
+        order.verify(imageRepo).deleteByPath("b.png");
+        order.verify(imageRepo).updatePath("a.png", "b.png");
+    }
+
+    @Test
+    @DisplayName("A move is followed even when a copy of the file is still there")
+    void register_FollowsTheGonePathAmongCopies(@TempDir Path tempDir) throws IOException {
+        File moved = Files.writeString(tempDir.resolve("moved.png"), "content").toFile();
+        File copy = Files.createFile(tempDir.resolve("copy.png")).toFile();
+        when(pathService.getNormalizedAbsolutePath(moved)).thenReturn("moved.png");
+        when(imageRepo.getIdByPath("moved.png")).thenReturn(-1);
+        when(imageRepo.findPathsByHash(anyString())).thenReturn(List.of("copy.png", "gone.png"));
+        when(pathService.resolve("copy.png")).thenReturn(copy);
+        when(pathService.resolve("gone.png")).thenReturn(tempDir.resolve("gone.png").toFile());
+
+        userDataManager.register(moved);
+
+        verify(imageRepo).updatePath("gone.png", "moved.png");
+    }
+
+    @Test
+    @DisplayName("A filtered search splits off the collection and leaves vanished files out")
+    void findFilesWithFilters_mapsResults(@TempDir Path tempDir) throws Exception {
+        File kept = Files.writeString(tempDir.resolve("kept.png"), "x").toFile();
+        File gone = tempDir.resolve("gone.png").toFile();
+        Map<String, List<String>> listFilters = Map.of("Model", List.of("sdxl"));
+        when(searchRepository.findPaths("fox", listFilters, "Faves", ImageSort.NEWEST, 0, 10))
+                .thenReturn(List.of("kept", "gone"));
+        when(searchRepository.countPaths("fox", listFilters, "Faves")).thenReturn(2L);
+        when(pathService.resolve("kept")).thenReturn(kept);
+        when(pathService.resolve("gone")).thenReturn(gone);
+        when(pathService.getNormalizedAbsolutePath(kept)).thenReturn("/n/kept.png");
+        // A refresh that fails must not fail the search.
+        doThrow(new IllegalStateException("boom")).when(collectionService).refreshSmartCollection("Faves");
+
+        var page = userDataManager.findFilesWithFilters(
+                "fox", Map.of("Model", "sdxl", "Collection", "Faves"), ImageSort.NEWEST, 0, 10).get();
+
+        assertEquals(1, page.content().size());
+        assertEquals("/n/kept.png", page.content().get(0).path());
+        assertEquals("", page.content().get(0).model());
+        verify(collectionService).refreshSmartCollection("Faves");
+    }
+
+    @Test
+    @DisplayName("Later pages and searches without filters do not refresh a collection")
+    void findFilesWithFilters_noRefresh() throws Exception {
+        when(searchRepository.findPaths(isNull(), eq(Map.of()), eq("Faves"), any(), eq(10), eq(10)))
+                .thenReturn(List.of());
+        when(searchRepository.findPaths(isNull(), eq(Map.of()), isNull(), any(), eq(0), eq(10)))
+                .thenReturn(List.of());
+
+        userDataManager.findFilesWithFilters(null, Map.of("Collection", "Faves"), ImageSort.NEWEST, 10, 10).get();
+        userDataManager.findFilesWithFilters(null, null, ImageSort.NEWEST, 0, 10).get();
+
+        verify(collectionService, never()).refreshSmartCollection(anyString());
+    }
 }

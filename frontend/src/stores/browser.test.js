@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createPinia, setActivePinia} from 'pinia';
 import api from '../services/api';
 import {useBrowserStore} from './browser';
@@ -40,7 +40,7 @@ beforeEach(() => {
 
     api.get.mockReset().mockImplementation(async (url, config) => {
         if (url === '/images/search') {
-            return {data: found.slice(config.params.page * config.params.size, (config.params.page + 1) * config.params.size)};
+            return {data: pageOf(found, config.params.page, config.params.size)};
         }
         if (url === '/system/sort') return {data: {sort: 'NEWEST'}};
         return {data: {}};
@@ -109,6 +109,39 @@ describe('paging', () => {
     });
 });
 
+describe('files that vanish before the response', () => {
+    // The server drops what it cannot find, so a page can be short, or empty, without being the last.
+    const answerWith = pages => {
+        const answer = api.get.getMockImplementation();
+        api.get.mockImplementation(async (url, config) =>
+            url === '/images/search' ? {data: pages[config.params.page]} : answer(url, config));
+    };
+    const page = (names, last) => ({content: names.map(n => image(n)), last});
+
+    it('keeps paging after a short page', async () => {
+        answerWith([page(['a'], false), page(['b'], true)]);
+        await store.search('cat');
+        expect(store.hasMore).toBe(true);
+
+        await store.loadMoreImages();
+
+        expect(store.files).toHaveLength(2);
+        expect(store.hasMore).toBe(false);
+    });
+
+    it('skips over empty pages', async () => {
+        answerWith([page([], false), page(['a'], false), page([], false), page(['b'], true)]);
+        await store.search('cat');
+        expect(store.files).toHaveLength(1);
+
+        await store.loadMoreImages();
+
+        expect(store.files).toHaveLength(2);
+        expect(store.page).toBe(3);
+        expect(store.hasMore).toBe(false);
+    });
+});
+
 describe('Auto-Show Latest', () => {
     // Loads the folder under `sort` and lets one poll record what is newest.
     async function watch(sort) {
@@ -164,5 +197,67 @@ describe('Auto-Show Latest', () => {
         await store.refreshCurrentFolder();
 
         expect(store.files[0].path).toBe(`${LIB}/s0.png`);
+    });
+});
+
+describe('filters', () => {
+    // The server answers the status poll with `indexing`, and knows one model once it is false.
+    let indexing;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        indexing = false;
+        api.get.mockImplementation(async url => {
+            if (url === '/library/indexing-status') {
+                return {data: {isIndexing: indexing, totalFiles: 250, processedFiles: 0}};
+            }
+            if (url === '/images/filters') {
+                return {data: {models: indexing ? [] : ['flux'], samplers: [], loras: []}};
+            }
+            return {data: {sort: 'NEWEST'}};
+        });
+    });
+
+    afterEach(() => {
+        store.stopIndexingPoll();
+        vi.useRealTimers();
+    });
+
+    it('reloads them when a new folder has been indexed', async () => {
+        indexing = true;
+        await store.loadFolder(LIB);
+        store.startIndexingPoll();
+        await vi.advanceTimersByTimeAsync(500);
+        indexing = false;
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(store.availableModels).toEqual(['All', 'flux']);
+    });
+
+    it('reloads them when indexing ended before the first poll', async () => {
+        store.startIndexingPoll();
+        await store.loadFolder(LIB);
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(store.availableModels).toEqual(['All', 'flux']);
+    });
+});
+
+describe('initialize', () => {
+    afterEach(() => {
+        clearInterval(store.refreshInterval);
+        clearInterval(store.indexingPollInterval);
+    });
+
+    it('opens the given collection instead of the last folder', async () => {
+        const answer = api.get.getMockImplementation();
+        api.get.mockImplementation(async (url, config) =>
+            url === '/system/last-folder' ? {data: {path: LIB}} : answer(url, config));
+
+        await store.initialize('Portraits');
+
+        expect(store.activeCollection).toBe('Portraits');
+        expect(scans()).toEqual([]);
+        expect(store.lastFolderPath).toBe(LIB);
     });
 });

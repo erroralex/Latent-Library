@@ -8,6 +8,10 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  ariaLabel: {
+    type: String,
+    default: undefined
+  },
   type: {
     type: String,
     default: 'text'
@@ -37,6 +41,7 @@ const handleInput = (e) => {
     </span>
     <input
       :type="type"
+      :aria-label="ariaLabel"
       :value="modelValue"
       :placeholder="placeholder"
       :disabled="disabled"
@@ -65,28 +70,28 @@ const handleInput = (e) => {
   width: 100%;
   background: var(--color-surface-1, #14151B);
   color: var(--color-text-primary, #F2F3F7);
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-sm, 6px);
   font-family: var(--font-sans, Inter, sans-serif);
-  font-size: 13px;
+  font-size: var(--text-body-sm, 13px);
   outline: none;
-  transition: border-color var(--duration-fast, 120ms) var(--ease-standard),
-              box-shadow var(--duration-fast, 120ms) var(--ease-standard);
+  transition: border-color var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)),
+              box-shadow var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .l-input-wrapper.sm .l-input {
   height: 30px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 var(--space-2-5, 10px);
+  font-size: var(--text-label, 12px);
 }
 .l-input-wrapper.md .l-input {
   height: 36px;
-  padding: 0 12px;
+  padding: 0 var(--space-3, 12px);
 }
 .l-input-wrapper.lg .l-input {
   height: 42px;
-  padding: 0 14px;
-  font-size: 14px;
+  padding: 0 var(--space-3-5, 14px);
+  font-size: var(--text-body, 14px);
 }
 
 .l-input-wrapper:has(.icon-left) .l-input {

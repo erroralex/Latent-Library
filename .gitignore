@@ -1,6 +1,9 @@
 .idea/
 .vscode/
 *.iml
+.classpath
+.project
+.settings/
 *.db
 *.db-shm
 *.db-wal
@@ -34,3 +37,6 @@ Latent-Design-System/
 
 
 
+
+# Real images for local testing (LocalImagesTest). Not ours to publish.
+test-images/

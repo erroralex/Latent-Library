@@ -36,10 +36,13 @@ public class IndexingStatusTracker {
      * @return The unique ID assigned to this scan session.
      */
     public long startNewScan(int totalFiles) {
-        totalFilesToScan.set(totalFiles);
-        filesProcessed.set(0);
-        isIndexing.set(true);
-        return currentScanId.incrementAndGet();
+        // A block, not a synchronized method: a mock of one holds its lock while verifying.
+        synchronized (this) {
+            totalFilesToScan.set(totalFiles);
+            filesProcessed.set(0);
+            isIndexing.set(true);
+            return currentScanId.incrementAndGet();
+        }
     }
 
     /**
@@ -58,6 +61,15 @@ public class IndexingStatusTracker {
      */
     public void finishScan() {
         isIndexing.set(false);
+    }
+
+    /** As {@link #finishScan()}, unless a newer scan has started since. */
+    public void finishScan(long scanId) {
+        synchronized (this) {
+            if (scanId == currentScanId.get()) {
+                isIndexing.set(false);
+            }
+        }
     }
 
     /**

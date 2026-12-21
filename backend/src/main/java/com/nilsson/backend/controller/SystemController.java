@@ -154,15 +154,7 @@ public class SystemController {
 
     @PostMapping("/re-index-all")
     public ResponseEntity<String> reIndexAll() {
-        new Thread(() -> {
-            logger.info("Starting full library re-index...");
-            userDataManager.clearDatabase();
-            File lastFolder = userDataManager.getLastFolder();
-            if (lastFolder != null) {
-                indexingService.indexFolder(lastFolder);
-            }
-            logger.info("Full re-index completed.");
-        }).start();
+        new Thread(indexingService::reindexLibrary).start();
         return ResponseEntity.accepted().body("Full re-index initiated.");
     }
 

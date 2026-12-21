@@ -37,7 +37,7 @@ const fetchMetadata = async (path, target) => {
     const res = await api.get('/images/metadata', { params: { path } });
     if (target === 'A') metaA.value = res.data;
     else metaB.value = res.data;
-  } catch (e) {
+  } catch {
     if (target === 'A') metaA.value = null;
     else metaB.value = null;
   }
@@ -60,16 +60,18 @@ const handleDrop = (event, target) => {
 const processFile = (file, target) => {
   try {
     const url = URL.createObjectURL(file);
+    // Electron only reveals a file's path through the preload; a plain browser has none.
+    const path = window.electronAPI?.getPathForFile(file);
     if (target === 'A') {
       if (imageA.value?.startsWith('blob:')) URL.revokeObjectURL(imageA.value);
       imageA.value = url;
-      pathA.value = file.path;
-      fetchMetadata(file.path, 'A');
+      pathA.value = path;
+      fetchMetadata(path, 'A');
     } else {
       if (imageB.value?.startsWith('blob:')) URL.revokeObjectURL(imageB.value);
       imageB.value = url;
-      pathB.value = file.path;
-      fetchMetadata(file.path, 'B');
+      pathB.value = path;
+      fetchMetadata(path, 'B');
     }
   } catch (e) {
     console.error('Failed to process file', e);
@@ -129,10 +131,10 @@ const reset = () => {
         @dragleave="handleDragLeave($event, 'A')"
         @drop.prevent="handleDrop($event, 'A')"
       >
-        <input type="file" ref="fileInputA" class="hidden" accept="image/*" @change="handleFileSelect($event, 'A')" />
+        <input type="file" ref="fileInputA" aria-label="Choose image A" class="hidden" accept="image/*" @change="handleFileSelect($event, 'A')" />
 
         <div v-if="imageA" class="w-full h-full absolute top-0 left-0 p-3 pointer-events-none flex align-items-center justify-content-center">
-          <img :src="imageA" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
+          <img :src="imageA" alt="Side A" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
         </div>
         <div v-else class="text-center relative z-1 pointer-events-none">
           <ImageIcon :size="48" class="text-secondary mb-3" />
@@ -151,10 +153,10 @@ const reset = () => {
         @dragleave="handleDragLeave($event, 'B')"
         @drop.prevent="handleDrop($event, 'B')"
       >
-        <input type="file" ref="fileInputB" class="hidden" accept="image/*" @change="handleFileSelect($event, 'B')" />
+        <input type="file" ref="fileInputB" aria-label="Choose image B" class="hidden" accept="image/*" @change="handleFileSelect($event, 'B')" />
 
         <div v-if="imageB" class="w-full h-full absolute top-0 left-0 p-3 pointer-events-none flex align-items-center justify-content-center">
-          <img :src="imageB" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
+          <img :src="imageB" alt="Side B" class="max-w-full max-h-full border-round shadow-4" style="object-fit: contain;" />
         </div>
         <div v-else class="text-center relative z-1 pointer-events-none">
           <ImageIcon :size="48" class="text-secondary mb-3" />
@@ -175,11 +177,11 @@ const reset = () => {
   width: 300px;
   height: 300px;
   background: var(--color-surface-1, #14151B);
-  border: 2px dashed var(--color-border-default, rgba(255, 255, 255, 0.10));
+  border: var(--border-width-strong, 2px) dashed var(--color-border-default, rgba(255, 255, 255, 0.10));
   border-radius: var(--radius-lg, 12px);
   position: relative;
   z-index: 1;
-  transition: all var(--duration-fast, 120ms) var(--ease-standard);
+  transition: all var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .drop-zone-ds:hover, .drop-zone-active {

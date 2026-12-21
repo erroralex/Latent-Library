@@ -26,7 +26,6 @@ import {useBrowserStore} from '@/stores/browser';
 import Toolbar from 'primevue/toolbar';
 import Button from 'primevue/button';
 import InputText from 'primevue/inputtext';
-import Slider from 'primevue/slider';
 import Chip from 'primevue/chip';
 import LSlider from '@/components/ds/LSlider.vue';
 import { ZoomIn, Tags, Network, Zap, LayoutGrid, Image, Folder, Search, X, Loader2, CheckCircle2, Info, Star } from 'lucide-vue-next';
@@ -132,7 +131,7 @@ onUnmounted(() => {
             <div v-if="store.viewMode === 'gallery'" class="flex gap-2 align-items-center mr-3">
               <ZoomIn :size="16" class="text-secondary" />
               <div style="width: 110px;">
-                <LSlider v-model="store.cardSize" :min="100" :max="400" />
+                <LSlider v-model="store.cardSize" :min="100" :max="400" aria-label="Thumbnail size" />
               </div>
             </div>
 
@@ -175,17 +174,17 @@ onUnmounted(() => {
                 <template #icon><Folder :size="12" /></template>
               </Chip>
 
-              <span class="p-input-icon-left p-input-icon-right">
-                  <Search :size="14" />
+              <span class="search-field">
+                  <Search :size="14" class="search-icon" />
                   <InputText v-model="store.searchQuery" placeholder="Search..." class="p-inputtext-sm w-15rem glass-input"
                              @keyup.enter="onSearch"/>
-                  <X v-if="store.searchQuery" :size="14" class="cursor-pointer" @click="store.clearSearch()" />
+                  <X v-if="store.searchQuery" :size="14" class="search-clear" @click="store.clearSearch()" />
               </span>
 
               <div class="flex align-items-center gap-2 ml-2" v-tooltip.bottom="'Include AI Tags in Search'">
-                <InputSwitch v-model="store.includeAiTags" @change="toggleAiTags" class="ai-tags-toggle" />
-                <label class="text-xs font-bold uppercase tracking-wider select-none"
-                       :class="store.includeAiTags ? 'text-primary' : 'text-gray-500'">AI Tags</label>
+                <InputSwitch v-model="store.includeAiTags" @change="toggleAiTags" class="ai-tags-toggle" aria-labelledby="ai-tags-label" />
+                <span id="ai-tags-label" style="cursor: default" class="text-xs font-bold uppercase tracking-wider select-none"
+                       :class="store.includeAiTags ? 'text-primary' : 'text-gray-500'">AI Tags</span>
               </div>
             </div>
 
@@ -308,7 +307,7 @@ onUnmounted(() => {
 .browser-toolbar-glass {
   background: var(--color-surface-1, #14151B);
   border-radius: 0;
-  border-bottom: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-bottom: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   box-shadow: var(--shadow-card, 0 1px 2px rgba(0,0,0,0.4));
   position: relative;
   z-index: 10;
@@ -316,7 +315,7 @@ onUnmounted(() => {
 
 .glass-input {
   background: var(--color-surface-1, #14151B) !important;
-  border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
+  border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
   color: var(--color-text-primary, #F2F3F7) !important;
 }
 
@@ -325,10 +324,38 @@ onUnmounted(() => {
   box-shadow: var(--glow-primary, 0 0 0 3px rgba(79, 216, 208, 0.16)) !important;
 }
 
+/* PrimeVue's input icon classes only place its own <i> icons, not Lucide's <svg>. */
+.search-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.search-field input {
+  padding-left: var(--space-8, 32px) !important;
+  padding-right: var(--space-8, 32px) !important;
+}
+
+.search-icon,
+.search-clear {
+  position: absolute;
+  color: var(--color-text-secondary, #9294A3);
+}
+
+.search-icon {
+  left: var(--space-2-5, 10px);
+  pointer-events: none;
+}
+
+.search-clear {
+  right: var(--space-2-5, 10px);
+  cursor: pointer;
+}
+
 .collection-chip {
   background: var(--color-accent-primary-bg, rgba(79, 216, 208, 0.12)) !important;
   color: var(--color-accent-primary, #4FD8D0) !important;
-  border: 1px solid rgba(79, 216, 208, 0.25) !important;
+  border: var(--border-width, 1px) solid rgba(79, 216, 208, 0.25) !important;
 }
 
 :deep(.p-toolbar) {
@@ -344,7 +371,7 @@ onUnmounted(() => {
 
 :deep(.ai-tags-toggle.p-inputswitch .p-inputswitch-slider) {
     background-color: var(--color-surface-2, #23252F) !important;
-    border: 1px solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
+    border: var(--border-width, 1px) solid var(--color-border-default, rgba(255, 255, 255, 0.10)) !important;
 }
 
 :deep(.ai-tags-toggle.p-inputswitch.p-inputswitch-checked .p-inputswitch-slider) {

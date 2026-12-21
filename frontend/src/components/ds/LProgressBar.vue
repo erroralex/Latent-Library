@@ -38,7 +38,7 @@ const percentage = computed(() => {
 .l-progress-container {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2-5, 10px);
   width: 100%;
 }
 
@@ -54,12 +54,12 @@ const percentage = computed(() => {
   height: 100%;
   background: var(--gradient-brand, linear-gradient(135deg, #4FD8D0 0%, #9B7EF5 100%));
   border-radius: var(--radius-full, 999px);
-  transition: width var(--duration-base, 180ms) var(--ease-standard);
+  transition: width var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .l-progress-label {
   font-family: var(--font-mono, "JetBrains Mono", monospace);
-  font-size: 11px;
+  font-size: var(--text-caption, 11px);
   color: var(--color-text-secondary, #9294A3);
   min-width: 36px;
   text-align: right;

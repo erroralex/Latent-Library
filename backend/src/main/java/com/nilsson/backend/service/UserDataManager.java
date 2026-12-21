@@ -8,6 +8,7 @@ import com.nilsson.backend.model.CreateCollectionRequest;
 import com.nilsson.backend.model.ImageDTO;
 import com.nilsson.backend.model.ImageInfo;
 import com.nilsson.backend.model.ImageSort;
+import com.nilsson.backend.model.PagedResponse;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import com.nilsson.backend.repository.ImageMetadataRepository;
 import com.nilsson.backend.repository.ImageRepository;
@@ -18,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -214,59 +216,76 @@ public class UserDataManager {
         return raw.trim();
     }
 
-    public CompletableFuture<List<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters,
+    public CompletableFuture<PagedResponse<ImageDTO>> findFilesWithFilters(String query, Map<String, String> filters,
                                                                  ImageSort sort, int offset, int limit) {
         return CompletableFuture.supplyAsync(() -> {
             try {
-                Map<String, List<String>> listFilters = new java.util.HashMap<>();
-                String collectionName = null;
-
-                if (filters != null) {
-                    for (Map.Entry<String, String> entry : filters.entrySet()) {
-                        if ("Collection".equals(entry.getKey())) {
-                            collectionName = entry.getValue();
-                        } else {
-                            listFilters.put(entry.getKey(), Collections.singletonList(entry.getValue()));
-                        }
-                    }
-                }
-
-                // Later pages reuse the first page's membership, so paging does not shift.
-                if (offset == 0 && collectionName != null && !collectionName.isBlank()) {
-                    try {
-                        collectionService.refreshSmartCollection(collectionName);
-                    } catch (Exception e) {
-                        log.warn("Failed to populate collection {}: {}", collectionName, e.getMessage());
-                    }
-                }
-
-                List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, sort, offset, limit);
-
-                return paths.stream()
-                        .map(path -> {
-                            try {
-                                File file = pathService.resolve(path);
-                                if (file == null || !file.exists()) {
-                                    return null;
-                                }
-                                int rating = getRating(file);
-                                String model = "";
-                                if (hasCachedMetadata(file)) {
-                                    Map<String, String> meta = getCachedMetadata(file);
-                                    model = meta.getOrDefault("Model", meta.getOrDefault("model", ""));
-                                }
-                                return new ImageDTO(pathService.getNormalizedAbsolutePath(file), rating, model);
-                            } catch (Exception e) {
-                                return null;
-                            }
-                        })
-                        .filter(java.util.Objects::nonNull)
-                        .toList();
+                return searchPage(query, filters, sort, offset, limit);
             } catch (Exception e) {
                 log.error("Async search filter operation failed", e);
                 throw new ApplicationException("Failed to execute filtered search query.", e);
             }
         });
+    }
+
+    private PagedResponse<ImageDTO> searchPage(String query, Map<String, String> filters,
+                                               ImageSort sort, int offset, int limit) {
+        Map<String, List<String>> listFilters = new java.util.HashMap<>();
+        String collectionName = null;
+
+        if (filters != null) {
+            for (Map.Entry<String, String> entry : filters.entrySet()) {
+                if ("Collection".equals(entry.getKey())) {
+                    collectionName = entry.getValue();
+                } else {
+                    listFilters.put(entry.getKey(), Collections.singletonList(entry.getValue()));
+                }
+            }
+        }
+
+        // Later pages reuse the first page's membership, so paging does not shift.
+        if (offset == 0 && collectionName != null && !collectionName.isBlank()) {
+            refreshCollection(collectionName);
+        }
+
+        List<String> paths = searchRepository.findPaths(query, listFilters, collectionName, sort, offset, limit);
+
+        List<ImageDTO> found = paths.stream()
+                .map(this::toImage)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+
+        // The client goes by "last": a page shortened by vanished files is not the end.
+        long total = searchRepository.countPaths(query, listFilters, collectionName);
+        return PagedResponse.from(new PageImpl<>(found, PageRequest.of(offset / limit, limit), total));
+    }
+
+    /** A collection that cannot be refreshed is shown as it was. */
+    private void refreshCollection(String collectionName) {
+        try {
+            collectionService.refreshSmartCollection(collectionName);
+        } catch (Exception e) {
+            log.warn("Failed to populate collection {}: {}", collectionName, e.getMessage());
+        }
+    }
+
+    /** The listing entry for a search hit, or null if its file cannot be shown. */
+    private ImageDTO toImage(String path) {
+        try {
+            File file = pathService.resolve(path);
+            if (file == null || !file.exists()) {
+                return null;
+            }
+            int rating = getRating(file);
+            String model = "";
+            if (hasCachedMetadata(file)) {
+                Map<String, String> meta = getCachedMetadata(file);
+                model = meta.getOrDefault("Model", meta.getOrDefault("model", ""));
+            }
+            return new ImageDTO(pathService.getNormalizedAbsolutePath(file), rating, model);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public boolean moveFileToTrash(File file) {
@@ -319,6 +338,10 @@ public class UserDataManager {
         }
 
         try {
+            // Nothing is at the new name, so a row there belongs to a file that is gone.
+            if (imageRepo.getIdByPath(newPath) != -1) {
+                imageRepo.deleteByPath(newPath);
+            }
             imageRepo.updatePath(oldPath, newPath);
             log.debug("Database intent updated: {} -> {}", oldPath, newPath);
         } catch (Exception e) {
@@ -346,18 +369,15 @@ public class UserDataManager {
             String hash = calculateHash(file);
             List<String> existingPaths = imageRepo.findPathsByHash(hash);
 
-            if (!existingPaths.isEmpty()) {
-                String oldPath = existingPaths.get(0);
-                File oldFile = pathService.resolve(oldPath);
-
-                if (!oldFile.exists()) {
-                    log.info("Detected file move: {} -> {}", oldPath, path);
-                    imageRepo.updatePath(oldPath, path);
-                    recordFileStats(file);
-                    return imageRepo.getIdByPath(path);
-                } else {
-                    log.debug("Detected file copy: {} and {} share hash {}", oldPath, path, hash);
-                }
+            // Rows of gone files stay, so the one this file was moved from need not be the first.
+            Optional<String> gone = existingPaths.stream()
+                    .filter(existing -> !pathService.resolve(existing).exists())
+                    .findFirst();
+            if (gone.isPresent()) {
+                log.info("Detected file move: {} -> {}", gone.get(), path);
+                imageRepo.updatePath(gone.get(), path);
+                recordFileStats(file);
+                return imageRepo.getIdByPath(path);
             }
 
             int newId = imageRepo.getOrCreateId(path, hash);
@@ -367,6 +387,16 @@ public class UserDataManager {
             log.error("Failed to reconcile or register file: {}", file.getAbsolutePath(), e);
             throw new ApplicationException("System failed to register image in database.", e);
         }
+    }
+
+    /** Makes sure the file has a row, following a moved file to its new path. Returns its id. */
+    public int register(File file) {
+        return getOrCreateImageIdInternal(file);
+    }
+
+    /** For a file that was gone: what is at its path now may be another picture. */
+    public void refreshHash(File file) {
+        imageRepo.updateHash(pathService.getNormalizedAbsolutePath(file), calculateHash(file));
     }
 
     /** Stores the file's modified time and size if they differ from the stored ones. */

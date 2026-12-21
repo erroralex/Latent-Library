@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Orchestration service for parsing text-based image generation metadata into structured data.
@@ -53,53 +54,65 @@ public class TextParamsParser {
         String trimmedText = text.trim();
 
         if (trimmedText.startsWith("{")) {
-            try {
-                JsonNode root = mapper.readTree(trimmedText);
-
-                if (root.has("sui_image_params")) {
-                    return new SwarmUIStrategy().parse(trimmedText);
-                }
-
-                Map<String, String> results = new HashMap<>();
-                ComfyUIStrategy strategy = new ComfyUIStrategy(userDataManager);
-
-                if (root.has("nodes")) {
-                    for (JsonNode node : root.get("nodes")) {
-                        processComfyNode(node, strategy, results);
-                    }
-                    strategy.extract("nodes_wrapper", root, null, results);
-                } else {
-                    boolean isApi = false;
-                    Iterator<JsonNode> it = root.elements();
-                    while (it.hasNext()) {
-                        if (it.next().has("class_type")) {
-                            isApi = true;
-                            break;
-                        }
-                    }
-
-                    if (isApi) {
-                        strategy.extract("api_nodes", root, null, results);
-                    } else {
-                        Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
-                        while (fields.hasNext()) {
-                            Map.Entry<String, JsonNode> entry = fields.next();
-                            JsonNode node = entry.getValue();
-                            if (node.has("inputs") && node.has("class_type")) {
-                                processComfyNode(node, strategy, results);
-                            }
-                        }
-                    }
-                }
-
-                if (!results.isEmpty()) return results;
-
-            } catch (Exception e) {
-                logger.warn("JSON block detected but parsing failed: {}", e.getMessage());
-                throw new ApplicationException("Failed to parse image generation metadata from JSON structure.", e);
-            }
+            Optional<Map<String, String>> results = parseJson(trimmedText);
+            if (results.isPresent()) return results.get();
         }
 
+        return parsePlainText(text);
+    }
+
+    /**
+     * The result for a JSON block, or nothing if it is to be read as plain text. A SwarmUI block
+     * is final even when it yields no parameters.
+     */
+    private Optional<Map<String, String>> parseJson(String json) {
+        try {
+            JsonNode root = mapper.readTree(json);
+
+            if (root.has("sui_image_params")) {
+                return Optional.of(new SwarmUIStrategy().parse(json));
+            }
+
+            Map<String, String> comfy = parseComfy(root);
+            return comfy.isEmpty() ? Optional.empty() : Optional.of(comfy);
+        } catch (Exception e) {
+            logger.warn("JSON block detected but parsing failed: {}", e.getMessage());
+            throw new ApplicationException("Failed to parse image generation metadata from JSON structure.", e);
+        }
+    }
+
+    private Map<String, String> parseComfy(JsonNode root) {
+        Map<String, String> results = new HashMap<>();
+        ComfyUIStrategy strategy = new ComfyUIStrategy(userDataManager);
+
+        if (root.has("nodes")) {
+            for (JsonNode node : root.get("nodes")) {
+                processComfyNode(node, strategy, results);
+            }
+            strategy.extract("nodes_wrapper", root, null, results);
+        } else if (hasApiNode(root)) {
+            strategy.extract("api_nodes", root, null, results);
+        } else {
+            Iterator<Map.Entry<String, JsonNode>> fields = root.fields();
+            while (fields.hasNext()) {
+                JsonNode node = fields.next().getValue();
+                if (node.has("inputs") && node.has("class_type")) {
+                    processComfyNode(node, strategy, results);
+                }
+            }
+        }
+        return results;
+    }
+
+    private boolean hasApiNode(JsonNode root) {
+        Iterator<JsonNode> nodes = root.elements();
+        while (nodes.hasNext()) {
+            if (nodes.next().has("class_type")) return true;
+        }
+        return false;
+    }
+
+    private Map<String, String> parsePlainText(String text) {
         if (text.contains("Steps: ") && text.contains("Sampler: ")) {
             return new CommonStrategy().parse(text);
         }

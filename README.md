@@ -5,13 +5,13 @@
 # Latent Library
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
 ![Vue.js](https://img.shields.io/badge/Vue.js-3-4FC08D?style=for-the-badge&logo=vue.js&logoColor=white)
 ![PrimeVue](https://img.shields.io/badge/PrimeVue-3-06C167?style=for-the-badge&logo=primevue&logoColor=white)
 ![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
-![Electron](https://img.shields.io/badge/Electron-31-47848F?style=for-the-badge&logo=electron&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron&logoColor=white)
 
-A high-performance desktop asset manager built for the AI image generation ecosystem. It unifies metadata parsing across fragmented formats, providing **SQL-backed search**, **Smart Collections**, **live folder monitoring**, and **AI-powered interrogation** in a modern, multi-themed desktop interface.
+A high-performance desktop asset manager built for the AI image generation ecosystem. It unifies metadata parsing across fragmented formats, providing **SQL-backed search**, **Smart Collections**, **live folder monitoring**, and **AI-powered interrogation** in a modern dark desktop interface.
 
 ---
 
@@ -79,9 +79,9 @@ A high-performance desktop asset manager built for the AI image generation ecosy
 
 Designed for the privacy-conscious artist, this application operates on a strictly "Local-First" philosophy.
 
-* **Standalone Desktop App:** Runs as a single `.exe` (Windows), `.AppImage` (Linux), or `.dmg` (macOS). No installer required.
+* **Standalone Desktop App:** A `.zip` to unpack (Windows), an `.AppImage` (Linux), or a `.dmg` (macOS). No installer required.
 * **Bundled Runtime:** Includes a self-contained Java 21 environment. No system-wide Java installation is required.
-* **Portable Data:** All data (database, thumbnails, settings) is stored in a local `data/` folder next to the executable, including on macOS (it sits beside the app bundle, not in `~/Library/Application Support`), making it easy to backup or move.
+* **Portable Data:** All data (database, thumbnails, settings) is stored in a local `data/` folder next to the executable (beside the `.AppImage` on Linux), making it easy to back up or move. On macOS it sits beside `Latent Library.app`, so replacing the app keeps it. If that folder cannot be written, it is in `~/Library/Application Support` instead.
 * **100% Offline / No Telemetry:** There are no "cloud sync" features, analytics, or background API calls. Your prompts and generation data never leave your machine.
 * **Privacy Scrubbing:** Integrated **Scrubber View** allows you to sanitize images before sharing. It strips hidden generation metadata (Prompts, ComfyUI Workflows, Seed data) while preserving visual quality.
 
@@ -117,11 +117,11 @@ Designed for the privacy-conscious artist, this application operates on a strict
 
 ## 💻 System Requirements
 
-* **OS:** Windows 10/11 (64-bit), Linux (AppImage), or macOS (11+).
+* **OS:** Windows 10/11 (64-bit), Linux (AppImage), or macOS (13+).
 * **Memory:** 
   * **Minimum:** 4GB RAM.
   * **Recommended:** 8GB+ RAM (especially when using the AI Auto-Tagger).
-* **Storage:** ~300MB for the application + additional space for the WD14 AI model (~300MB) and thumbnail cache (~50MB per 10,000 images).
+* **Storage:** ~250MB download and ~600MB unpacked for the application (Windows) + additional space for the WD14 AI model (~300MB) and thumbnail cache (~50MB per 10,000 images).
 * **GPU:** Not required. AI interrogation runs efficiently on the CPU via ONNX Runtime.
 
 ---
@@ -130,7 +130,7 @@ Designed for the privacy-conscious artist, this application operates on a strict
 
 The application is built as a highly concurrent hybrid desktop app, combining a resilient Spring Boot backend with a strict lazy-loading Vue.js frontend, packaged via Electron.
 
-* **Backend (Java 21 + Spring Boot 3.3):**
+* **Backend (Java 21 + Spring Boot 4.2):**
   * **SQLite + FTS5:** High-performance local indexing and relational storage.
   * **Virtual Threads:** Optimized for heavy I/O tasks (file scanning and metadata extraction).
   * **ONNX Runtime:** Local execution of AI models with automated native resource management and idle-eviction.
@@ -153,10 +153,10 @@ The application is built as a highly concurrent hybrid desktop app, combining a 
 [![Download Latest Release](https://img.shields.io/badge/Download-Latest_Release-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/erroralex/Latent-Library/releases/latest)
 
 1.  **Download** the appropriate file for your OS:
-    *   **Windows:** `Latent Library X.X.X.exe` (portable, no installer)
+    *   **Windows:** `Latent Library-X.X.X-win.zip`. Unpack it into a folder of its own, where you can write (not `Program Files`).
     *   **Linux:** `Latent Library-X.X.X.AppImage` (mark as executable with `chmod +x`)
     *   **macOS:** `Latent Library-X.X.X.dmg`
-2.  **Run** the application. No installation is required.
+2.  **Run** the application (`Latent Library.exe` on Windows). No installation is required.
 3.  **Select a Folder** containing your AI-generated images to start indexing.
 
 > **🍎 macOS Users:**
@@ -176,8 +176,12 @@ The application is built as a highly concurrent hybrid desktop app, combining a 
 ### 🔄 How to Update
 Latent Library is completely portable. To update to a new version without losing your collections, tags, or database:
 1. **Download** the latest release for your OS.
-2. **Replace** your old executable with the new one.
-3. **Keep your `data/` folder intact.** As long as the new executable is placed next to your existing `data/` folder, it will load your existing library automatically.
+2. **Replace** the old version with the new one. On Windows, delete everything in the app folder except `data/`, then unpack the new zip into it.
+3. **Keep your `data/` folder intact.** As long as it sits where it did (next to `Latent Library.exe` on Windows), your existing library loads automatically.
+
+**macOS, coming from 1.3.0 or older:** your library is inside the old app. Before you replace it, right-click the app, choose **Show Package Contents**, and copy `Contents/MacOS/data` to the folder that holds the app (usually `Applications`).
+
+**Coming from the single `.exe` (1.3.0 or older):** unpack the zip into a new folder and move the `data/` folder that sat beside the old `.exe` into it, beside `Latent Library.exe`, before you start the app.
 
 ---
 

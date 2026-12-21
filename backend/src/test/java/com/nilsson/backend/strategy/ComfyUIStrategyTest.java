@@ -99,6 +99,55 @@ class ComfyUIStrategyTest {
     }
 
     @Test
+    @DisplayName("extract should store a UI Schema negative prompt under the Negative key")
+    void testUiSchemaNegativePromptKey() throws Exception {
+        // Workflow-only image (no API prompt graph): two CLIPTextEncode nodes feed a KSampler.
+        // The app reads "Negative" (sidebar, comparison panel, FTS), so the traced negative
+        // prompt must land there and not under a separate "Negative Prompt" key.
+        String json = """
+                {
+                  "nodes": [
+                    {
+                      "id": 6,
+                      "type": "CLIPTextEncode",
+                      "widgets_values": ["A beautiful galaxy, nebula, stars"],
+                      "mode": 0
+                    },
+                    {
+                      "id": 7,
+                      "type": "CLIPTextEncode",
+                      "widgets_values": ["blurry, lowres, watermark"],
+                      "mode": 0
+                    },
+                    {
+                      "id": 3,
+                      "type": "KSampler",
+                      "inputs": [
+                        { "name": "positive", "type": "CONDITIONING", "link": 1 },
+                        { "name": "negative", "type": "CONDITIONING", "link": 2 }
+                      ],
+                      "widgets_values": [12345678, "randomize", 20, 7.0, "euler", "normal", 1.0],
+                      "mode": 0
+                    }
+                  ],
+                  "links": [
+                    [1, 6, 0, 3, 0, "CONDITIONING"],
+                    [2, 7, 0, 3, 1, "CONDITIONING"]
+                  ]
+                }
+                """;
+
+        JsonNode root = mapper.readTree(json);
+        Map<String, String> results = new HashMap<>();
+
+        strategy.extract("nodes", root.get("nodes"), root, results);
+
+        assertEquals("A beautiful galaxy, nebula, stars", results.get("Prompt"));
+        assertEquals("blurry, lowres, watermark", results.get("Negative"));
+        assertFalse(results.containsKey("Negative Prompt"));
+    }
+
+    @Test
     @DisplayName("extract should parse API Schema execution graphs")
     void testApiSchema() throws Exception {
         String json = """

@@ -122,8 +122,8 @@ const navigateToPath = (path) => {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  padding: 16px 12px;
-  border-right: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  padding: var(--space-4, 16px) var(--space-3, 12px);
+  border-right: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   background: rgba(14, 15, 19, 0.6);
   backdrop-filter: var(--blur-glass, blur(20px));
   box-shadow: var(--shadow-card, 0 1px 2px rgba(0,0,0,0.4));
@@ -134,7 +134,7 @@ const navigateToPath = (path) => {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
-  margin: 4px 0;
+  margin: var(--space-1, 4px) 0;
 }
 
 
@@ -147,7 +147,7 @@ const navigateToPath = (path) => {
 .sidebar-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1, 4px);
 }
 
 .sidebar-spacer {
@@ -157,13 +157,13 @@ const navigateToPath = (path) => {
 .sidebar-bottom {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2, 8px);
 }
 
 .divider-line-ds {
   height: 1px;
   background: var(--color-border-subtle, rgba(255, 255, 255, 0.06));
-  margin: 4px 0;
+  margin: var(--space-1, 4px) 0;
   width: 100%;
 }
 
@@ -171,9 +171,9 @@ const navigateToPath = (path) => {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 6px 0;
+  padding: var(--space-1-5, 6px) 0;
   opacity: 0.6;
-  transition: opacity var(--duration-fast, 120ms) var(--ease-standard);
+  transition: opacity var(--duration-fast, 120ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .dev-credit-link:hover {

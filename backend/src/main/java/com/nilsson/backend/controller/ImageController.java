@@ -5,6 +5,7 @@ import com.nilsson.backend.exception.ResourceNotFoundException;
 import com.nilsson.backend.exception.ValidationException;
 import com.nilsson.backend.model.ImageDTO;
 import com.nilsson.backend.model.ImageSort;
+import com.nilsson.backend.model.PagedResponse;
 import com.nilsson.backend.model.UpdateMetadataRequest;
 import com.nilsson.backend.service.PathService;
 import com.nilsson.backend.service.ThumbnailService;
@@ -74,7 +75,7 @@ public class ImageController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<ImageDTO>> searchImages(
+    public ResponseEntity<PagedResponse<ImageDTO>> searchImages(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String model,
             @RequestParam(required = false) String sampler,
@@ -95,7 +96,7 @@ public class ImageController {
         if (includeAiTags != null) filters.put("includeAiTags", String.valueOf(includeAiTags));
 
         int offset = page * size;
-        List<ImageDTO> results = dataManager.findFilesWithFilters(query, filters, sort, offset, size).join();
+        PagedResponse<ImageDTO> results = dataManager.findFilesWithFilters(query, filters, sort, offset, size).join();
         return ResponseEntity.ok(results);
     }
 

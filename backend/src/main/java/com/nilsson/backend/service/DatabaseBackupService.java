@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 
 /**
  * Service responsible for creating safety snapshots of the application database.
@@ -68,16 +69,14 @@ public class DatabaseBackupService {
             }
 
             Path backupPath = dataPath.resolve(backupFilename);
+            Path newBackup = dataPath.resolve(backupFilename + ".tmp");
 
             // VACUUM INTO requires the target file to NOT exist.
-            Files.deleteIfExists(backupPath);
+            Files.deleteIfExists(newBackup);
+            jdbcClient.sql("VACUUM INTO ?").param(newBackup.toString().replace("\\", "/")).update();
 
-            // Execute VACUUM INTO. Note: SQLite expects a string literal for the path.
-            // We use string concatenation here because the path is internally resolved and safe.
-            // Parameter binding for VACUUM INTO is not consistently supported across drivers.
-            String sql = "VACUUM INTO '" + backupPath.toString().replace("\\", "/") + "'";
-            
-            jdbcClient.sql(sql).update();
+            // The previous backup is replaced only once the new one is complete.
+            Files.move(newBackup, backupPath, StandardCopyOption.REPLACE_EXISTING);
 
             logger.info("Database backup completed successfully: {}", backupPath);
         } catch (IOException e) {

@@ -1,4 +1,5 @@
 :root{
+--space-0-5:2px;--space-1-5:6px;--space-2-5:10px;--space-3-5:14px;
 --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;--space-16:64px;
 --sidebar-width:224px;--titlebar-height:52px;--content-max-width:1120px;
 }

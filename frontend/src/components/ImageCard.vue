@@ -56,7 +56,7 @@ const onRightClick = (event) => {
         <div class="aspect-ratio-container surface-card flex align-items-center justify-content-center relative h-full">
 
           <template v-if="!isMissing">
-            <img :src="imageUrl" aria-hidden="true" loading="lazy" decoding="async"
+            <img :src="imageUrl" alt="" aria-hidden="true" loading="lazy" decoding="async"
                  class="absolute top-0 left-0 w-full h-full opacity-50"
                  style="object-fit: cover; filter: blur(10px); pointer-events: none;" />
 
@@ -98,10 +98,10 @@ const onRightClick = (event) => {
   aspect-ratio: 1 / 1;
   overflow: hidden;
   background-color: var(--color-surface-1, #14151B);
-  border: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
   border-radius: var(--radius-md, 8px);
-  transition: border-color var(--duration-base, 180ms) var(--ease-standard),
-              box-shadow var(--duration-base, 180ms) var(--ease-standard);
+  transition: border-color var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1)),
+              box-shadow var(--duration-base, 180ms) var(--ease-standard, cubic-bezier(0.4,0,0.2,1));
 }
 
 .aspect-ratio-container:hover {
@@ -113,7 +113,7 @@ const onRightClick = (event) => {
   background: var(--color-surface-overlay, rgba(10, 10, 13, 0.72));
   backdrop-filter: var(--blur-glass, blur(20px));
   -webkit-backdrop-filter: var(--blur-glass, blur(20px));
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-top: var(--border-width, 1px) solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
 }
 
 .text-yellow-500 {
