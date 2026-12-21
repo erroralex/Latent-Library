@@ -139,7 +139,8 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Dry run of the release workflow** before anything is merged into `release`; then check the
+1. **Dry run of the release workflow** (`gh workflow run build.yml --ref development`, see
+   `Packaging.md`; the trigger has not run yet) before anything is merged into `release`; then check the
    tagger in the Linux and macOS packages. A release note must say that Windows users move
    `data/` beside the new exe, that macOS users copy `Contents/MacOS/data` out, and that going back to 1.2.2 loses the settings.
 2. **Make the CI checks required** in branch protection for `main` and `release`; today

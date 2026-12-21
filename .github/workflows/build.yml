@@ -3,17 +3,22 @@ name: Build and Release
 # A push to the `release` branch (normally a merged PR from `main`) cuts a release of
 # the version in electron/package.json. Bump that version before merging, or the
 # prepare job fails because the tag already exists.
+#
+# A manual run (workflow_dispatch) is a dry run: it tests and builds the chosen branch on every
+# OS and keeps the packages as workflow artifacts, without tagging or publishing anything.
 on:
   push:
     branches:
       - release
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 # Never run two releases at once; a second push waits for the first to finish.
+# Dry runs have their own group, so they never delay or replace a waiting release.
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -25,6 +30,7 @@ jobs:
   prepare:
     name: Tag and create draft release
     needs: test
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
@@ -58,7 +64,11 @@ jobs:
 
   build:
     name: Build on ${{ matrix.os }}
-    needs: prepare
+    needs: [ test, prepare ]
+    # A dry run skips prepare, which would skip this job too without a status check function.
+    if: >-
+      !cancelled() && needs.test.result == 'success' &&
+      (needs.prepare.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -104,15 +114,36 @@ jobs:
         run: npm run runtime
 
       - name: Build Electron App
+        if: github.event_name == 'push'
         working-directory: ./electron
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npm run dist
 
+      # No token, and --publish never: electron-builder uploads nothing.
+      - name: Build Electron App (dry run)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ./electron
+        run: npm run dist -- --publish never
+
+      - name: Keep the dry run packages
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.os }}
+          path: |
+            electron/dist/*.zip
+            electron/dist/*.AppImage
+            electron/dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
   # Runs only if every OS build succeeded; otherwise the release stays a draft.
   publish:
     name: Publish release
     needs: [ prepare, build ]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

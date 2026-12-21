@@ -19,6 +19,23 @@ branch deletion are blocked for everyone.
 
 ---
 
+## Dry run
+
+Builds the packages on all three systems without releasing: nothing is tagged, no release is
+created, and the version does not need a bump.
+
+```bash
+gh workflow run build.yml --ref development
+gh run list --workflow build.yml --limit 1     # find the run id
+gh run watch <run-id>
+gh run download <run-id> --dir <empty folder>
+```
+
+The packages are also listed under **Artifacts** on the run's page, and are kept for 7 days.
+The run does not exercise tagging, the upload to a release or publishing.
+
+---
+
 ## 1. Bump the version (on `development`)
 
 The release version is read from `electron/package.json`. Keep all three in step:
