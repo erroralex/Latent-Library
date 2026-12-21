@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-21. Version 1.3.0 released. Tests pass locally: backend 254, frontend 99, Electron 17._
+_Last updated: 2026-12-21. Version 1.3.0 released, 1.4.0 prepared. Tests pass locally: backend 258, frontend 100, Electron 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -114,6 +114,9 @@ Token files and the four vendored skills should be re-vendored as a suite.
   deleted the library. It is now beside the bundle, or in Application Support if that cannot be
   written (`electron/data-dir.js`). Tested with temporary folders, **not on a Mac**. A release
   note must tell macOS users to copy `Contents/MacOS/data` out before updating.
+- **Re-index All (unreleased)** used to wipe the database. It now re-reads every file that is
+  there and replaces its metadata (`IndexingService.reindexLibrary()`); checked with the jar.
+  This also repairs prompts stored wrongly by earlier versions. Wipe Database now asks first.
 - **UI fixes (unreleased),** all checked in the running app: right-click menus stay on screen,
   the single view no longer stays blurry after leaving the grid, and the filter dropdowns reload
   after a scan.
@@ -139,13 +142,11 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 3. Next steps (in order)
 
-1. **Try the Linux and macOS packages** from the dry run of 2026-12-21 (run 50785890802, built,
-   kept 7 days): start, class data archive, AI tagger. The dry run does not cover tagging, upload
-   or publishing. A release note must say that Windows users move `data/` beside the new exe,
-   that macOS users copy `Contents/MacOS/data` out, and that going back to 1.2.2 loses the
-   settings.
-2. **Make the CI checks required** in branch protection for `main` and `release`; today
-   they run but do not block a merge.
+1. **Release 1.4.0:** versions are bumped; the release notes are in `docs/release-notes/`
+   (local). PR `development` into `main`, then `main` into `release`, and paste the notes with
+   `gh release edit` as soon as the workflow publishes.
+2. **Port to the Rust repo:** Re-index All erasing the library, Wipe Database not asking and the
+   PNG `parameters: ` prefix are all there too (read from code, 2026-12-21).
 3. **Swap more PrimeVue components** for `LSelect`, `LSwitch`, `LInput`, `LSlider`.
    `Dialog`, `Card`, `Button` need DS work (`LDialog` has no focus trap or scroll lock) first.
 
@@ -153,11 +154,7 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 ## 4. Open problems
 
-- **Old ComfyUI negative prompts stay hidden until re-extracted:** workflow-only ComfyUI
-  images indexed before the fix keep their negative prompt under `Negative Prompt` in
-  `image_metadata`. Clearing the metadata cache re-extracts them under `Negative`.
-- **Old big endian prompts stay damaged until re-extracted:** clearing the metadata cache
-  re-extracts them.
+- **Old A1111 PNG prompts keep their `parameters: ` prefix** until Re-index All.
 - **Shutting down during indexing logs one error per remaining file** (the database pool closes
   under the indexer threads). Seen while measuring; harmless as far as the log shows.
 - **Linux and macOS jar times are unverified:** those packages are read-only, so `main.js`
@@ -191,6 +188,10 @@ Token files and the four vendored skills should be re-vendored as a suite.
 
 Newest first.
 
+- 2026-12-21: Linux and macOS ship untested, because the maintainer has no such devices. The
+  release notes say so and ask users to report problems.
+- 2026-12-21: `main` and `release` require the three CI test jobs to pass. They need not be up to
+  date with the base branch, because `release` has merge commits that `main` lacks.
 - 2026-12-20: Windows ships as a zip, not a portable exe (it unpacked itself on every start) and
   not an installer (an NSIS update would delete the `data/` folder beside the exe).
 - 2026-12-20: A file that is gone keeps its row (`is_missing`), so ratings, tags and
