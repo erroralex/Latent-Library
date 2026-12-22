@@ -13,6 +13,17 @@
 
 A high-performance desktop asset manager built for the AI image generation ecosystem. It unifies metadata parsing across fragmented formats, providing **SQL-backed search**, **Smart Collections**, **live folder monitoring**, and **AI-powered interrogation** in a modern dark desktop interface.
 
+> **Which version is for me?** This repository holds the **Java and Electron** app, versions **1.x** (the badges above and the Technical Architecture section describe it). **Version 2.0.0** is the same app **rewritten in Rust and Tauri**, with the same features.
+>
+> | | 2.x (Rust and Tauri) | 1.x (Java and Electron) |
+> |---|---|---|
+> | Choose it if | You're on Windows and want the faster, lighter app | You're on macOS or Linux, or you want what has been tested there |
+> | Windows download | about 21 MB installer, 27 MB zip | about 245 MB zip |
+> | Memory when idle (5,000 images) | 458 MB | 675 MB |
+> | Status | New. macOS and Linux builds untested | Stable, still takes fixes |
+>
+> Not sure? Use 2.x on Windows. Use 1.x on macOS or Linux until the 2.x builds there are confirmed. Your library moves between them by copying the `data/` folder. See [Getting Started](#-getting-started). To tell them apart once running, the 2.x app has an "R" badge on the icon and "(Rust)" in the window title. Releases of both are on the [releases page](https://github.com/erroralex/Latent-Library/releases).
+
 ---
 
 ## 📸 Interface
@@ -79,8 +90,8 @@ A high-performance desktop asset manager built for the AI image generation ecosy
 
 Designed for the privacy-conscious artist, this application operates on a strictly "Local-First" philosophy.
 
-* **Standalone Desktop App:** A `.zip` to unpack (Windows), an `.AppImage` (Linux), or a `.dmg` (macOS). No installer required.
-* **Bundled Runtime:** Includes a self-contained Java 21 environment. No system-wide Java installation is required.
+* **Standalone Desktop App:** A `.zip` to unpack (Windows), an `.AppImage` (Linux), or a `.dmg` (macOS). No installer required (version 2.x also has a Windows installer, and the zip still works).
+* **Bundled Runtime:** Version 1.x includes a self-contained Java 21 environment, so no system-wide Java installation is required. Version 2.x has no runtime to install.
 * **Portable Data:** All data (database, thumbnails, settings) is stored in a local `data/` folder next to the executable (beside the `.AppImage` on Linux), making it easy to back up or move. On macOS it sits beside `Latent Library.app`, so replacing the app keeps it. If that folder cannot be written, it is in `~/Library/Application Support` instead.
 * **100% Offline / No Telemetry:** There are no "cloud sync" features, analytics, or background API calls. Your prompts and generation data never leave your machine.
 * **Privacy Scrubbing:** Integrated **Scrubber View** allows you to sanitize images before sharing. It strips hidden generation metadata (Prompts, ComfyUI Workflows, Seed data) while preserving visual quality.
@@ -121,7 +132,7 @@ Designed for the privacy-conscious artist, this application operates on a strict
 * **Memory:** 
   * **Minimum:** 4GB RAM.
   * **Recommended:** 8GB+ RAM (especially when using the AI Auto-Tagger).
-* **Storage:** ~250MB download and ~600MB unpacked for the application (Windows) + additional space for the WD14 AI model (~300MB) and thumbnail cache (~50MB per 10,000 images).
+* **Storage:** ~250MB download and ~600MB unpacked for the application on 1.x (Windows; about 21MB for 2.x) + additional space for the WD14 AI model (~300MB) and thumbnail cache (~50MB per 10,000 images).
 * **GPU:** Not required. AI interrogation runs efficiently on the CPU via ONNX Runtime.
 
 ---
@@ -152,6 +163,18 @@ The application is built as a highly concurrent hybrid desktop app, combining a 
 
 [![Download Latest Release](https://img.shields.io/badge/Download-Latest_Release-2ea44f?style=for-the-badge&logo=github&logoColor=white)](https://github.com/erroralex/Latent-Library/releases/latest)
 
+Pick a version on the [releases page](https://github.com/erroralex/Latent-Library/releases). **2.x** (Rust and Tauri) is the newer, faster app. **1.x** (Java and Electron) is what this repository's source code holds.
+
+**Version 2.x (Rust)**
+
+1.  **Download** the file for your OS:
+    *   **Windows:** the installer (`.exe`), or the `-portable.zip` to unzip into a folder you can write to (not `Program Files`) and run `latent-library.exe`. It needs the WebView2 runtime, which Windows 11 includes and some Windows 10 PCs may lack.
+    *   **Linux:** the `.AppImage` (mark as executable with `chmod +x`). Untested so far; it needs glibc 2.39 (Ubuntu 24.04 or newer).
+    *   **macOS:** the `.dmg`. Untested so far.
+2.  **Select a Folder** containing your AI-generated images to start indexing.
+
+**Version 1.x (Java and Electron)**
+
 1.  **Download** the appropriate file for your OS:
     *   **Windows:** `Latent Library-X.X.X-win.zip`. Unpack it into a folder of its own, where you can write (not `Program Files`).
     *   **Linux:** `Latent Library-X.X.X.AppImage` (mark as executable with `chmod +x`)
@@ -173,8 +196,16 @@ The application is built as a highly concurrent hybrid desktop app, combining a 
 
 ---
 
-### 🔄 How to Update
-Latent Library is completely portable. To update to a new version without losing your collections, tags, or database:
+### 🔄 Moving from 1.x to 2.x (Java to Rust)
+Your library is not moved automatically, and both versions keep it in a `data/` folder:
+1. **Close** both apps.
+2. **Copy** the `data/` folder from the 1.x app into the folder where you installed or unzipped the 2.x app. Keep the original as a backup.
+3. **Start** the 2.x app. Your collections, tags, ratings and thumbnails load as before.
+
+On macOS, back up your `data/` folder before you replace the 1.x app. Going back from 2.x to 1.x may lose some settings, since 1.2.2 cannot read the sort setting 2.x saves.
+
+### 🔄 How to Update (1.x)
+Latent Library 1.x is completely portable. To update to a new 1.x version without losing your collections, tags, or database:
 1. **Download** the latest release for your OS.
 2. **Replace** the old version with the new one. On Windows, delete everything in the app folder except `data/`, then unpack the new zip into it.
 3. **Keep your `data/` folder intact.** As long as it sits where it did (next to `Latent Library.exe` on Windows), your existing library loads automatically.
