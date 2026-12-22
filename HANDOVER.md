@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-21. Version 1.3.0 released, 1.4.0 prepared. Tests pass locally: backend 258, frontend 100, Electron 17._
+_Last updated: 2026-12-22. Version 1.3.0 released, 1.4.0 prepared. Tests pass locally: backend 265, frontend 100, Electron 17._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -130,6 +130,13 @@ Token files and the four vendored skills should be re-vendored as a suite.
   the old build). The 24 left are false positives or deliberate (see the report in
   `docs/sonarqube/`, local). The gate still fails: coverage (only backend is collected) and new
   issues among those 24. `npm run visual` crashed on the current CSS and works again.
+- **ComfyUI prompt joins (unreleased):** `ComfyUIStrategy` honours the per-input switches and delimiter of
+  `JPS_DynamicPromptConcatenate`, the delimiter of `Text Concatenate (JPS)`, rgthree `Any Switch` (first input) and
+  `StringReplace`. Before, such a workflow showed a note that was switched off and lost the style text behind the
+  switch. Joins without these nodes are unchanged (269 recordings identical; of the 20 local images one changed, as
+  intended). Other custom join, switch or replace nodes are still read by widget text or input order. A saved
+  workflow is the state at queue time: its toggles and links are reliable, but display nodes such as ShowText hold the
+  previous run's output, so use them as a hint only. The Rust edition and MetaDataViewer carry the same fix.
 - **Local test images:** `LocalImagesTest` decodes the images in `test-images/` and holds their
   metadata to `test-images/recorded.json`. The folder is gitignored (not ours to publish), so
   the test is skipped without it. Record again with `-Dimages.record=true`.

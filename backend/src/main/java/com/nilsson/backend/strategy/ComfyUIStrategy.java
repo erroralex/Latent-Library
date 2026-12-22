@@ -76,6 +76,8 @@ public class ComfyUIStrategy implements MetadataStrategy {
     private static final String DETAILER = "detailer";
     private static final String UPSCALE = "upscale";
     private static final String PREVIEW = "preview";
+    private static final String STRING_REPLACE = "stringreplace";
+    private static final String DYNAMIC_CONCAT = "dynamicpromptconcatenate";
 
     private static final String KEY_PROMPT = "Prompt";
     private static final String KEY_NEGATIVE = "Negative";
@@ -130,7 +132,7 @@ public class ComfyUIStrategy implements MetadataStrategy {
     private static final Set<String> PASSTHROUGH_TYPES = Set.of(
             "reroute", "switch", "pipe", "bus", "node", "wifi",
             "set", "get", "any", "showtext", "pysssss",
-            "stringreplace", "wildcard"
+            STRING_REPLACE, "wildcard"
     );
 
     private static final Set<String> OUTPUT_NODE_TYPES = Set.of(
@@ -562,10 +564,22 @@ public class ComfyUIStrategy implements MetadataStrategy {
         if (node.has(INPUTS)) {
             for (JsonNode input : node.get(INPUTS)) {
                 String resolved = textThroughInput(input, type, graph, walk, depth);
-                if (resolved != null && !resolved.isEmpty()) return resolved;
+                if (resolved != null && !resolved.isEmpty()) {
+                    return type.contains(STRING_REPLACE) ? replaceText(node, resolved) : resolved;
+                }
             }
         }
         return longestWidgetPrompt(node);
+    }
+
+    /** A string replace node's widgets are the text, what to find and what to put in its place. */
+    private String replaceText(JsonNode node, String text) {
+        JsonNode widgets = node.get(WIDGETS_VALUES);
+        if (widgets == null || widgets.size() < 3) return text;
+        JsonNode find = widgets.get(1);
+        JsonNode with = widgets.get(2);
+        if (!find.isTextual() || !with.isTextual() || find.asText().isEmpty()) return text;
+        return text.replace(find.asText(), with.asText());
     }
 
     private String textThroughInput(JsonNode input, String type, Graph graph, Walk walk, int depth) {
@@ -580,6 +594,7 @@ public class ComfyUIStrategy implements MetadataStrategy {
     }
 
     private boolean carriesText(String inputName, String type) {
+        if (inputName.startsWith("any_") && type.contains("switch")) return true;
         boolean isValidInput = inputName.contains("text") || inputName.contains(STRING) || inputName.contains(PROMPT) ||
                 inputName.equals(VALUE) || inputName.equals("input") || inputName.equals("question");
         if (isValidInput) return true;
@@ -614,11 +629,16 @@ public class ComfyUIStrategy implements MetadataStrategy {
 
     /** The text of the linked text inputs, ordered by input name, else of the node's widgets. */
     private String joinText(JsonNode node, Graph graph, Walk walk, int depth) {
+        String type = getNodeType(node).toLowerCase();
+        boolean dynamic = type.contains(DYNAMIC_CONCAT);
+        String delimiter = type.contains("jps") ? delimiterOf(node) : ", ";
+
         StringBuilder sb = new StringBuilder();
-        for (JsonNode input : textInputsByName(node).values()) {
-            String part = linkedText(input, graph, walk, depth);
+        for (Map.Entry<String, JsonNode> entry : textInputsByName(node, dynamic).entrySet()) {
+            if (dynamic && !isSwitchedOn(node, entry.getKey())) continue;
+            String part = linkedText(entry.getValue(), graph, walk, depth);
             if (part != null && !part.isEmpty()) {
-                if (!sb.isEmpty()) sb.append(", ");
+                if (!sb.isEmpty()) sb.append(delimiter);
                 sb.append(part);
             }
         }
@@ -629,8 +649,42 @@ public class ComfyUIStrategy implements MetadataStrategy {
         return sb.toString().trim();
     }
 
-    private Map<String, JsonNode> textInputsByName(JsonNode node) {
-        Map<String, JsonNode> textInputs = new TreeMap<>();
+    /** The delimiter a JPS concatenate node is set to (its first widget); a comma if it names none. */
+    private String delimiterOf(JsonNode node) {
+        JsonNode widgets = node.get(WIDGETS_VALUES);
+        String name = widgets != null && widgets.size() > 0 && widgets.get(0).isTextual() ? widgets.get(0).asText() : "";
+        return switch (name) {
+            case "newline" -> "\n";
+            case "space" -> " ";
+            default -> ", ";
+        };
+    }
+
+    /**
+     * A dynamic concatenate node has a switch for each text input after its delimiter: the widget
+     * at the input's number. An input without a switch counts as on.
+     */
+    private boolean isSwitchedOn(JsonNode node, String inputName) {
+        JsonNode widgets = node.get(WIDGETS_VALUES);
+        int number = inputNumber(inputName);
+        if (widgets == null || number < 1 || number >= widgets.size() || !widgets.get(number).isBoolean()) return true;
+        return widgets.get(number).asBoolean();
+    }
+
+    private static int inputNumber(String inputName) {
+        int underscore = inputName.lastIndexOf('_');
+        if (underscore == -1) return -1;
+        try {
+            return Integer.parseInt(inputName.substring(underscore + 1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    private Map<String, JsonNode> textInputsByName(JsonNode node, boolean numeric) {
+        Map<String, JsonNode> textInputs = numeric
+                ? new TreeMap<>(Comparator.comparingInt(ComfyUIStrategy::inputNumber).thenComparing(Comparator.naturalOrder()))
+                : new TreeMap<>();
         if (node.has(INPUTS)) {
             for (JsonNode input : node.get(INPUTS)) {
                 String name = input.get("name").asText().toLowerCase();
